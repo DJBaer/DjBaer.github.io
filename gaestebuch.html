@@ -17,10 +17,33 @@
     <a href="raetsel.html">Rätsel</a>
     <a class="active" href="gaestebuch.html">Gästebuch</a>
     <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
     <a href="impressum.html">Kontakt</a>
   </nav>
 </header>
 
+<style>
+  /* Gästebuch: grosser rosa Neon-Rahmen */
+  .gb-rahmen{
+    margin-top:24px;
+    padding:10px;
+    border-radius:20px;
+    background:linear-gradient(135deg,rgba(255,47,176,.55),rgba(139,92,255,.45));
+    box-shadow:0 0 32px rgba(255,47,176,.5), inset 0 0 22px rgba(255,47,176,.25);
+  }
+  .gb-rahmen iframe{
+    display:block;
+    width:100%;
+    height:820px;
+    max-width:100%;
+    border:0;
+    border-radius:14px;
+    background:#fff;
+  }
+  @media (max-width:640px){
+    .gb-rahmen iframe{height:700px}
+  }
+</style>
 <main>
   <section>
     <h2>Gästebuch</h2>
@@ -29,10 +52,11 @@
       Dein Eintrag erscheint hier, sobald wir ihn freigegeben haben.
     </p>
 
-    <iframe src="https://gaestebuch.007box.de/index.php?gbname=34255"
-            title="Gästebuch DJ Bar"
-            style="width:100%;height:680px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.04);max-width:100%"
-            loading="lazy"></iframe>
+    <div class="gb-rahmen">
+      <iframe src="https://gaestebuch.007box.de/index.php?gbname=34255"
+              title="Gästebuch DJ Bar"
+              loading="lazy"></iframe>
+    </div>
 
     <p class="lead" style="font-size:.85rem;margin-top:18px">
       Das Gästebuch wird von einem externen Dienst bereitgestellt. Wenn bei dir etwas
@@ -49,9 +73,10 @@
     <a href="raetsel.html">Rätsel</a>
     <a class="active" href="gaestebuch.html">Gästebuch</a>
     <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
     <a href="impressum.html">Kontakt</a>
   </nav>
-  <p>&copy; 2026 DJ Bar &middot; Impressum: Musterstraße 1, 12345 Musterstadt</p>
+  <p>&copy; 2026 DJ Bar &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
 </footer>
 
 </body>

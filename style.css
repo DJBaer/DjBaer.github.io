@@ -55,9 +55,9 @@ img{max-width:100%;display:block}
 /* Hero mit Titelbild */
 .hero{
   position:relative;
-  min-height:clamp(260px,42vw,500px);
+  min-height:clamp(280px,46vw,560px);
   display:flex;align-items:flex-end;
-  background:#000 url("titelbild.jpg") center top/cover no-repeat;
+  background:#000 url("titelbild.jpg") center 22%/cover no-repeat;
 }
 .hero::after{
   content:"";position:absolute;inset:0;
