@@ -114,8 +114,11 @@ function baueLabyrinth(){
   });
   // Punkte
   var schritt = Math.max(0.05, 0.07 - (level-1)*0.005);
+  var zeile = 0;
   for(var y=0.08; y<0.95; y+=schritt){
-    for(var x=0.06; x<0.96; x+=schritt){
+    zeile++;
+    var versatz = (zeile % 2) ? 0 : schritt * 0.5;
+    for(var x=0.06 + versatz; x<0.96; x+=schritt){
       var nahAnLinie = linien.some(function(fy){ return Math.abs(y-fy) < 0.035; });
       if(nahAnLinie) continue;
       var s = document.createElement('div'); s.className = 'sf';
@@ -197,18 +200,23 @@ function tastenSchritt(){
 }
 
 function essen(){
-  for(var i=pillen.length-1;i>=0;i--){
-    var s = pillen[i];
-    var dx = Math.abs(parseFloat(s.dataset.x) - held.x);
-    var dy = Math.abs(parseFloat(s.dataset.y) - held.y);
-    if(dx < 0.032 && dy < 0.038){
-      if(s.className === 'kr'){ punkte += 5; kraft = 240; }
-      else { punkte += 1; }
-      kauTakt = 5;
-      pP.textContent = punkte;
-      s.remove(); pillen.splice(i,1);
-    }
+  // Nur den naechsten Punkt pruefen, und nur einen je Runde fressen.
+  var treffer = -1, besterAb = 9;
+  for(var k=0;k<pillen.length;k++){
+    var p0 = pillen[k];
+    var ab = Math.abs(parseFloat(p0.dataset.x) - held.x) + Math.abs(parseFloat(p0.dataset.y) - held.y);
+    if(ab < besterAb){ besterAb = ab; treffer = k; }
   }
+  if(treffer < 0) return;
+  var nah = pillen[treffer];
+  var ndx = Math.abs(parseFloat(nah.dataset.x) - held.x);
+  var ndy = Math.abs(parseFloat(nah.dataset.y) - held.y);
+  if(ndx > 0.019 || ndy > 0.020) return;      // noch nicht dran
+  if(nah.className === 'kr'){ punkte += 5; kraft = 240; }
+  else { punkte += 1; }
+  kauTakt = 5;
+  pP.textContent = punkte;
+  nah.remove(); pillen.splice(treffer,1);
 }
 
 function jagen(){
