@@ -18,7 +18,9 @@
       box-shadow:0 0 8px rgba(255,203,69,.9)}
   .kr{position:absolute;width:20px;height:20px;border-radius:50%;background:#ff2fb0;
       box-shadow:0 0 16px rgba(255,47,176,.9)}
-  #held{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%)}
+  #held{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);
+        transition:width .09s ease,height .09s ease}
+  #held.kau{width:41px;height:41px}
   .geist{position:absolute;width:32px;height:32px;transform:translate(-50%,-50%)}
   #meldung{color:var(--muted);font-size:.85rem;text-align:center}
 </style>
@@ -43,12 +45,14 @@
     <h2>Pac-Bär</h2>
     <p class="lead">
       Der Bär frisst die goldenen Punkte. Steuerung: am Handy mit dem Finger über das Feld streichen,
-      am PC mit den Pfeiltasten. Kraftpillen machen die Gespenster kurz essbar.
+      am PC mit den Pfeiltasten. Kraftpillen machen die Gespenster kurz essbar. Fünf Level — und mit
+      jedem Level werden die Gespenster schneller.
     </p>
 
     <div class="wrap">
       <div class="leiste">
         <span>Punkte: <b id="p">0</b></span>
+        <span>Level: <b id="lv">1</b></span>
         <span>Bestwert: <b id="b">0</b></span>
         <span>Leben: <b id="l">3</b></span>
       </div>
@@ -84,8 +88,12 @@ var meld = document.getElementById('meldung'), startBtn = document.getElementByI
 
 var GROESSE = 1;               // wird beim Start gesetzt
 var punkte = 0, leben = 3, laeuft = false, ticker = null;
+var level = 1, MAXLEVEL = 5, kauTakt = 0;
 var best = parseInt(localStorage.getItem('djbaer_pac_best') || '0', 10);
+var bestLv = parseInt(localStorage.getItem('djbaer_pac_best_lv') || '0', 10);
 pB.textContent = best;
+var lvFeld = document.getElementById('lv');
+lvFeld.textContent = level;
 
 var held = { x: 0.5, y: 0.5 };
 var geister = [], pillen = [], kraft = 0;
@@ -96,14 +104,16 @@ function baueLabyrinth(){
   var alt = feld.querySelectorAll('.reihe,.sf,.kr'); for(var i=0;i<alt.length;i++) alt[i].remove();
   var m = masse();
   // waagerechte Linien als Hindernisse
-  var linien = [0.22, 0.44, 0.66, 0.86];
+  var alleLinien = [[0.22,0.44,0.66,0.86], [0.18,0.34,0.5,0.66,0.82], [0.16,0.32,0.48,0.64,0.8,0.94], [0.14,0.28,0.42,0.56,0.7,0.84,0.96], [0.12,0.26,0.4,0.54,0.68,0.82,0.94]];
+  var linien = alleLinien[Math.min(level-1, alleLinien.length-1)];
   linien.forEach(function(fy){
     var l = document.createElement('div'); l.className = 'reihe';
     l.style.top = (fy*m.h) + 'px'; feld.appendChild(l);
   });
   // Punkte
-  for(var y=0.08; y<0.95; y+=0.07){
-    for(var x=0.06; x<0.96; x+=0.06){
+  var schritt = Math.max(0.05, 0.07 - (level-1)*0.005);
+  for(var y=0.08; y<0.95; y+=schritt){
+    for(var x=0.06; x<0.96; x+=schritt){
       var nahAnLinie = linien.some(function(fy){ return Math.abs(y-fy) < 0.035; });
       if(nahAnLinie) continue;
       var s = document.createElement('div'); s.className = 'sf';
@@ -121,7 +131,10 @@ function baueLabyrinth(){
   });
   // Gespenster
   geister = [];
-  var start = [[0.2,0.35],[0.8,0.35],[0.2,0.78],[0.8,0.78]];
+  var startBasis = [[0.2,0.35],[0.8,0.35],[0.2,0.78],[0.8,0.78]];
+  if(level >= 3) startBasis = [[0.3,0.42],[0.7,0.42],[0.3,0.72],[0.7,0.72]];
+  if(level >= 4) startBasis = [[0.4,0.45],[0.6,0.45],[0.4,0.68],[0.6,0.68]];
+  var start = startBasis;
   for(var i=0;i<4;i++){
     var g = document.createElement('img'); g.src = GEIST[i]; g.className='geist';
     g.dataset.x = start[i][0]; g.dataset.y = start[i][1];
@@ -182,6 +195,7 @@ function essen(){
     if(dx < 0.045 && dy < 0.055){
       if(s.className === 'kr'){ punkte += 5; kraft = 240; }
       else { punkte += 1; }
+      kauTakt = 5;
       pP.textContent = punkte;
       s.remove(); pillen.splice(i,1);
     }
@@ -195,7 +209,16 @@ function jagen(){
     // Richtung zum Baeren
     var dx = held.x - gx, dy = held.y - gy;
     var len = Math.max(0.001, Math.sqrt(dx*dx+dy*dy));
-    var schnell = kraft>0 ? -0.004 : 0.0045;   // bei Kraftpille fliehen
+    var basis = 0.0045 + (level-1) * 0.0009;    // je Level flotter
+    var schnell = kraft>0 ? -basis*0.9 : basis;
+    if(level >= 3){                             // ab Level 3 laufen sie zielstrebiger
+      var ex = dx/len, ey = dy/len;
+      var gx2 = parseFloat(g.dataset.vx), gy2 = parseFloat(g.dataset.vy);
+      ex = ex*0.75 + gx2*0.25; ey = ey*0.75 + gy2*0.25;
+      var l2 = Math.max(0.001, Math.sqrt(ex*ex+ey*ey));
+      dx = ex/l2*len; dy = ey/l2*len;
+      g.dataset.vx = ex/l2; g.dataset.vy = ey/l2;
+    }
     gx += (dx/len) * schnell;
     gy += (dy/len) * schnell;
     // an den Raendern umkehren
@@ -219,14 +242,45 @@ function runde(){
   if(!laeuft) return;
   tastenSchritt();
   if(kraft > 0) kraft--;
+  if(kauTakt > 0) kauTakt--;
+  heldIm.className = kauTakt > 0 ? 'kau' : '';
   essen();
   jagen();
   zeichne();
-  if(pillen.length === 0) ende(true);
+  if(pillen.length === 0) levelGeschafft();
+}
+
+function levelGeschafft(){
+  if(level >= MAXLEVEL){
+    level = 1; lvFeld.textContent = level;
+    punkte += 50; pP.textContent = punkte;
+    meld.textContent = 'Alle Level geschafft! Bonus +50. Neuer Durchlauf startet.';
+    bestSpeichern();
+    setTimeout(function(){ if(laeuft) naechstesLevel(); }, 1600);
+  } else {
+    level++;
+    lvFeld.textContent = level;
+    punkte += 20; pP.textContent = punkte;
+    meld.textContent = 'Level ' + level + '! Es wird schneller. Bonus +20.';
+    setTimeout(function(){ if(laeuft) naechstesLevel(); }, 1600);
+  }
+}
+
+function naechstesLevel(){
+  held = {x:0.5, y:0.5};
+  pillen = [];
+  baueLabyrinth();
+  zeichne();
+}
+
+function bestSpeichern(){
+  if(punkte > best){ best = punkte; localStorage.setItem('djbaer_pac_best', String(best)); pB.textContent = best; }
+  if(level > bestLv){ bestLv = level; localStorage.setItem('djbaer_pac_best_lv', String(bestLv)); }
 }
 
 function starte(){
   punkte = 0; leben = 3; kraft = 0; held = {x:0.5, y:0.5};
+  level = 1; lvFeld.textContent = '1'; kauTakt = 0;
   pP.textContent='0'; pL.textContent='3';
   pillen = [];
   baueLabyrinth();
@@ -236,12 +290,12 @@ function starte(){
   ticker = setInterval(runde, 50);
 }
 
-function ende(alles){
+function ende(){
   laeuft = false;
   if(ticker) clearInterval(ticker);
-  if(alles && punkte > best){ best = punkte; localStorage.setItem('djbaer_pac_best', String(best)); pB.textContent = best; }
-  if(punkte > best){ best = punkte; localStorage.setItem('djbaer_pac_best', String(best)); pB.textContent = best; }
-  meld.textContent = (alles ? 'Alle Punkte gefressen! ' : 'Erwischt! ') + punkte + ' Punkte. Bestwert: ' + best + '.';
+  bestSpeichern();
+  meld.textContent = 'Erwischt! ' + punkte + ' Punkte, Level ' + level +
+    '. Bestwert: ' + best + ' Punkte, Level ' + bestLv + '.';
 }
 
 startBtn.addEventListener('click', starte);
