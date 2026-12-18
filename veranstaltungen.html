@@ -9,10 +9,9 @@
 <style>
   /* Laufschrift in einer Zeile */
   .laufband{overflow:hidden;white-space:nowrap;border-top:1px solid var(--line);
-            border-bottom:1px solid var(--line);padding:12px 0;margin:22px 0}
+            border-bottom:1px solid var(--line);padding:12px 0;margin:18px 0}
   .laufband span{display:inline-block;padding-left:100%;white-space:nowrap;
                  animation:lauf 26s linear infinite;font-weight:bold;color:var(--cyan)}
-  .laufband span a{color:inherit;text-decoration:none}
   @keyframes lauf{ 0%{transform:translateX(0)} 100%{transform:translateX(-100%)} }
   @media (prefers-reduced-motion: reduce){ .laufband span{animation:none;padding-left:0;white-space:normal} }
 </style>
@@ -34,15 +33,6 @@
 <main>
   <section>
     <h2>Veranstaltungen</h2>
-
-    <p class="lead">
-      Unsere Veranstaltungen sind nicht öffentlich zugänglich – wir sind Familie und Freunde.
-      Du möchtest auch gerne dazugehören? Dann schreib uns eine E-Mail, damit wir uns kennenlernen können.
-    </p>
-
-    <p class="lead">
-      E-Mail schreiben: klaus.wenzl.@aol.com
-    </p>
 
     <div class="laufband">
       <span>Unsere Veranstaltungen sind nicht öffentlich zugänglich – wir sind Familie und Freunde.
