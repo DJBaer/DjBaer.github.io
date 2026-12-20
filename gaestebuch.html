@@ -23,7 +23,6 @@
 </header>
 
 <style>
-  /* Gästebuch: grosser rosa Neon-Rahmen */
   .gb-rahmen{
     margin-top:24px;
     padding:10px;
@@ -78,6 +77,41 @@
   </nav>
   <p>&copy; 2026 DJ Bar &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
 </footer>
+
+<style>
+/* === SCHNEEFLOCKEN === */
+#schnee{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
+.flocke{position:absolute;top:-60px;color:#fff;text-shadow:0 0 6px rgba(180,230,255,.9),0 0 14px rgba(120,200,255,.5);animation-name:fall;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes fall{0%{transform:translate3d(0,-60px,0) rotate(0)}100%{transform:translate3d(var(--drift,40px),105vh,0) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.flocke{display:none}}
+</style>
+<script>
+(function(){
+  var heute = new Date();
+  if (heute.getMonth() !== 11) return;
+  function start(){
+    var box = document.createElement('div');
+    box.id = 'schnee';
+    document.body.appendChild(box);
+    var z = ['\u2745','\u2746','\u2739','\u2744','\u2022'];
+    var n = window.innerWidth < 700 ? 28 : 55;
+    for (var i = 0; i < n; i++){
+      var s = document.createElement('span');
+      s.className = 'flocke';
+      s.textContent = z[Math.floor(Math.random()*z.length)];
+      s.style.left = (Math.random()*100) + '%';
+      s.style.fontSize = (8 + Math.random()*18) + 'px';
+      s.style.opacity = (0.35 + Math.random()*0.6).toFixed(2);
+      s.style.animationDuration = (7 + Math.random()*11) + 's';
+      s.style.animationDelay = (-Math.random()*16) + 's';
+      s.style.setProperty('--drift', (-90 + Math.random()*180).toFixed(0) + 'px');
+      box.appendChild(s);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
 
 </body>
 </html>
