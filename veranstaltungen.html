@@ -8,36 +8,13 @@
 <link rel="stylesheet" href="style.css">
 <style>
   /* Laufschrift in einer Zeile */
-  .laufband{overflow:hidden;white-space:nowrap;border-top:1px solid var(--line);
-            border-bottom:1px solid var(--line);padding:12px 0;margin:18px 0}
-  .laufband span{display:inline-block;padding-left:100%;white-space:nowrap;
-                 animation:lauf 26s linear infinite;font-weight:bold;color:var(--cyan)}
-  @keyframes lauf{ 0%{transform:translateX(0)} 100%{transform:translateX(-100%)} }
-  @media (prefers-reduced-motion: reduce){ .laufband span{animation:none;padding-left:0;white-space:normal} }
-</style>
-<style>
-  html,body{margin:0;padding:0}
-  body{background-color:#39447c;color:#fff}
-  /* Kopfbereich: Bild als Hintergrund, Überschrift weit oben */
-  .kopf{min-height:38vh;position:relative;
-        background-color:#0a1020;
-        background-size:cover;background-position:center center;background-repeat:no-repeat;
-        display:flex;align-items:flex-start;justify-content:center;padding:26px 18px 0}
-  .kopf h2{margin:0;font-size:2rem;letter-spacing:.04em;text-shadow:0 2px 12px rgba(0,0,0,.95)}
-  main{background:#07060f;min-height:4vh}
-  /* Laufschrift rot, weit unten im Bildbereich */
-  .laufband{position:absolute;left:0;right:0;top:86px;bottom:auto;
-            overflow:hidden;white-space:nowrap;
-            border-top:1px solid rgba(255,60,60,.55);border-bottom:1px solid rgba(255,60,60,.55);
-            padding:12px 0;background:rgba(7,6,15,.55)}
-
+  .laufband{overflow:hidden;white-space:nowrap;border-top:1px solid rgba(255,60,60,.55);
+            border-bottom:1px solid rgba(255,60,60,.55);padding:12px 0;margin:16px 0}
   .laufband span{display:inline-block;padding-left:100%;white-space:nowrap;
                  animation:lauf 26s linear infinite;font-weight:bold;color:#ff3b3b;
                  text-shadow:0 0 10px rgba(255,50,50,.7)}
-  @keyframes lauf{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
-  @media (prefers-reduced-motion: reduce){.laufband span{animation:none;padding-left:0;white-space:normal}}
-  .site-header{background:rgba(7,6,15,.60)}
-  footer{background:rgba(7,6,15,.75)}
+  @keyframes lauf{ 0%{transform:translateX(0)} 100%{transform:translateX(-100%)} }
+  @media (prefers-reduced-motion: reduce){ .laufband span{animation:none;padding-left:0;white-space:normal} }
 </style>
 </head>
 <body>
@@ -50,21 +27,21 @@
     <a href="raetsel.html">Rätsel</a>
     <a href="gaestebuch.html">Gästebuch</a>
     <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
     <a href="impressum.html">Kontakt</a>
   </nav>
 </header>
 
-<div class="kopf">
-  <h2>Veranstaltungen</h2>
-  <div class="laufband">
-    <span>Unsere Veranstaltungen sind nicht öffentlich zugänglich – wir sind Familie und Freunde.
-    Du möchtest auch gerne dazugehören? Dann schreib uns eine E-Mail, damit wir uns kennenlernen können. &nbsp;&middot;&nbsp;
-    E-Mail schreiben: klaus.wenzl.@aol.com &nbsp;&middot;&nbsp;</span>
-  </div>
-</div>
-
 <main>
-  <section></section>
+  <section>
+    <h2>Veranstaltungen</h2>
+
+    <div class="laufband">
+      <span>Unsere Veranstaltungen sind nicht öffentlich zugänglich – wir sind Familie und Freunde.
+      Du möchtest auch gerne dazugehören? Dann schreib uns eine E-Mail, damit wir uns kennenlernen können. &nbsp;&middot;&nbsp;
+      E-Mail schreiben: klaus.wenzl.@aol.com &nbsp;&middot;&nbsp;</span>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -74,45 +51,11 @@
     <a href="raetsel.html">Rätsel</a>
     <a href="gaestebuch.html">Gästebuch</a>
     <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
     <a href="impressum.html">Kontakt</a>
   </nav>
   <p>&copy; 2026 DJ Bar &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
 </footer>
-
-<style>
-/* === SCHNEEFLOCKEN === */
-#schnee{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
-.flocke{position:absolute;top:-60px;color:#fff;text-shadow:0 0 6px rgba(180,230,255,.9),0 0 14px rgba(120,200,255,.5);animation-name:fall;animation-timing-function:linear;animation-iteration-count:infinite}
-@keyframes fall{0%{transform:translate3d(0,-60px,0) rotate(0)}100%{transform:translate3d(var(--drift,40px),105vh,0) rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.flocke{display:none}}
-</style>
-<script>
-(function(){
-  var heute = new Date();
-  if (heute.getMonth() !== 11) return;
-  function start(){
-    var box = document.createElement('div');
-    box.id = 'schnee';
-    document.body.appendChild(box);
-    var z = ['\u2745','\u2746','\u2739','\u2744','\u2022'];
-    var n = window.innerWidth < 700 ? 28 : 55;
-    for (var i = 0; i < n; i++){
-      var s = document.createElement('span');
-      s.className = 'flocke';
-      s.textContent = z[Math.floor(Math.random()*z.length)];
-      s.style.left = (Math.random()*100) + '%';
-      s.style.fontSize = (8 + Math.random()*18) + 'px';
-      s.style.opacity = (0.35 + Math.random()*0.6).toFixed(2);
-      s.style.animationDuration = (7 + Math.random()*11) + 's';
-      s.style.animationDelay = (-Math.random()*16) + 's';
-      s.style.setProperty('--drift', (-90 + Math.random()*180).toFixed(0) + 'px');
-      box.appendChild(s);
-    }
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-  else start();
-})();
-</script>
 
 </body>
 </html>
