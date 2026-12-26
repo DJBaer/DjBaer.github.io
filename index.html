@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DJ BÄR – Partys, Events &amp; Gästebuch</title>
-<meta name="description" content="DJ BÄR – die Partylocation. Veranstaltungen, Rätsel, Gästebuch und Bildergalerie.">
+<title>DJ Bär – Partys, Events &amp; Gästebuch</title>
+<meta name="description" content="DJ Bär – die Partylocation. Veranstaltungen, Rätsel, Gästebuch und Bildergalerie.">
 <link rel="stylesheet" href="style.css">
 <style>
   /* Titelbild: komplett sichtbar, Titel darunter auf dunklem Streifen */
@@ -65,7 +65,7 @@
 
 <main>
   <section>
-    <h2>Willkommen in der DJ Bar</h2>
+    <h2>Willkommen in der DJ Bär</h2>
     <p class="lead">
       Hier tanzt der Bär: fette Beats, Laserlicht und Drinks an der Bar.
       Auf dieser Seite findest du unsere Veranstaltungen, die Rätsel-Runde für zwischendurch,
@@ -108,43 +108,43 @@
     <a href="spiele.html">Spiele</a>
     <a href="impressum.html">Kontakt</a>
   </nav>
-  <p>&copy; 2026 DJ Bar &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
+  <p>&copy; 2026 DJ Bär &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
 </footer>
 
 
 <style>
-/* === SCHNEEFLOCKEN === */
-#schnee { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
-.flocke { position: absolute; top: -60px; color: #fff;
-          text-shadow: 0 0 6px rgba(180,230,255,.9), 0 0 14px rgba(120,200,255,.5);
-          user-select: none; animation-name: fall; animation-timing-function: linear; animation-iteration-count: infinite; }
-@keyframes fall {
-  0%   { transform: translate3d(0, -60px, 0) rotate(0deg); }
-  100% { transform: translate3d(var(--drift, 40px), 105vh, 0) rotate(360deg); }
+/* === KONFETTI === */
+#konfetti { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
+.kf { position: absolute; top: -40px; width: 9px; height: 14px; border-radius: 2px;
+      animation-name: kffall; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes kffall {
+  0%   { transform: translate3d(0, -40px, 0) rotate(0deg); }
+  100% { transform: translate3d(var(--d, 60px), 105vh, 0) rotate(720deg); }
 }
-@media (prefers-reduced-motion: reduce) { .flocke { animation: none; display: none; } }
+@media (prefers-reduced-motion: reduce) { .kf { animation: none; display: none; } }
 </style>
 <script>
 (function () {
   var an = true;
   try { if (new Date().getMonth() !== 11) an = false; } catch (e) {}
   if (!an) return;
+  var farben = ['#ff2fb0', '#22e0ff', '#ffcb45', '#8b5cf6', '#ffffff', '#4ade80'];
   function start() {
     var box = document.createElement('div');
-    box.id = 'schnee';
+    box.id = 'konfetti';
     document.body.appendChild(box);
-    var zeichen = ['\u2745', '\u2746', '\u2739', '\u2744', '\u2022'];
-    var n = window.innerWidth < 700 ? 28 : 55;
+    var n = window.innerWidth < 700 ? 26 : 50;
     for (var i = 0; i < n; i++) {
       var s = document.createElement('span');
-      s.className = 'flocke';
-      s.textContent = zeichen[Math.floor(Math.random() * zeichen.length)];
+      s.className = 'kf';
       s.style.left = (Math.random() * 100) + '%';
-      s.style.fontSize = (8 + Math.random() * 18) + 'px';
-      s.style.opacity = (0.35 + Math.random() * 0.6).toFixed(2);
-      s.style.animationDuration = (7 + Math.random() * 11) + 's';
-      s.style.animationDelay = (-Math.random() * 16) + 's';
-      s.style.setProperty('--drift', (-90 + Math.random() * 180).toFixed(0) + 'px');
+      s.style.background = farben[Math.floor(Math.random() * farben.length)];
+      s.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
+      s.style.width = (6 + Math.random() * 7).toFixed(0) + 'px';
+      s.style.height = (10 + Math.random() * 10).toFixed(0) + 'px';
+      s.style.animationDuration = (5 + Math.random() * 8).toFixed(1) + 's';
+      s.style.animationDelay = (-Math.random() * 12).toFixed(1) + 's';
+      s.style.setProperty('--d', (-70 + Math.random() * 140).toFixed(0) + 'px');
       box.appendChild(s);
     }
   }
@@ -153,5 +153,25 @@
 })();
 </script>
 
+<style>
+#schnee{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
+.flocke{position:absolute;top:-60px;color:#fff;text-shadow:0 0 6px rgba(180,230,255,.9),0 0 14px rgba(120,200,255,.5);animation-name:fall;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes fall{0%{transform:translate3d(0,-60px,0) rotate(0)}100%{transform:translate3d(var(--drift,40px),105vh,0) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.flocke{display:none}}
+</style>
+<script>
+(function(){try{if(new Date().getMonth()!==11)return}catch(e){return}
+function start(){var box=document.createElement('div');box.id='schnee';document.body.appendChild(box);
+var z=['\u2745','\u2746','\u2739','\u2744','\u2022'];var n=window.innerWidth<700?28:55;
+for(var i=0;i<n;i++){var s=document.createElement('span');s.className='flocke';
+s.textContent=z[Math.floor(Math.random()*z.length)];
+s.style.left=(Math.random()*100)+'%';s.style.fontSize=(8+Math.random()*18)+'px';
+s.style.opacity=(0.35+Math.random()*0.6).toFixed(2);
+s.style.animationDuration=(7+Math.random()*11)+'s';
+s.style.animationDelay=(-Math.random()*16)+'s';
+s.style.setProperty('--drift',(-90+Math.random()*180).toFixed(0)+'px');
+box.appendChild(s)}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start()})();
+</script>
 </body>
 </html>
