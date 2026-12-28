@@ -9,14 +9,15 @@
 <style>
   .spiele{display:grid;gap:16px;margin-top:24px;grid-template-columns:1fr}
   @media (min-width:700px){ .spiele{grid-template-columns:1fr 1fr} }
+  @media (min-width:900px){ .spiele{grid-template-columns:repeat(3,1fr)} }
   .karte{background:var(--panel);border:1px solid var(--line);border-radius:14px;
          overflow:hidden;text-decoration:none;color:inherit;display:block;
          transition:border-color .18s ease,box-shadow .18s ease}
   .karte img{width:100%;display:block;aspect-ratio:1/1;object-fit:cover}
-  .karte span{display:block;padding:11px 13px;font-size:.8rem;font-weight:bold;
+  .karte span{display:block;padding:9px 10px;font-size:.72rem;font-weight:bold;
               letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
   .karte:hover{border-color:var(--pink);box-shadow:0 0 22px rgba(255,47,176,.4)}
-  .karte em{display:block;padding:0 13px 12px;font-style:normal;font-size:.82rem;color:var(--muted)}
+  .karte em{display:block;padding:0 10px 10px;font-style:normal;font-size:.76rem;color:var(--muted)}
 </style>
 </head>
 <body>
