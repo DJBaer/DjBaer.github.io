@@ -7,13 +7,13 @@
 <meta name="description" content="Bären klopfen: zwölf Löcher, der Bär kommt hoch, hau ihn mit dem Schläger runter. Bestenliste für fünf Spieler.">
 <link rel="stylesheet" href="style.css">
 <style>
-  .wrap{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:20px}
+  .wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:12px}
   .leiste{display:flex;gap:20px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;flex-wrap:wrap;justify-content:center}
   .leiste b{color:var(--cyan)}
-  .feld{position:relative;width:100%;max-width:620px;aspect-ratio:1/1;
+  .feld{position:relative;width:100%;max-width:430px;aspect-ratio:1/1;
         background:linear-gradient(180deg,#0b1030,#141a3d 60%,#1d2350);
-        border:2px solid var(--cyan);border-radius:18px;padding:10px;
-        box-shadow:0 0 26px rgba(34,224,255,.3);touch-action:manipulation}
+        border:2px solid var(--cyan);border-radius:16px;padding:8px;
+        box-shadow:0 0 22px rgba(34,224,255,.3);touch-action:manipulation}
   .loecher{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;height:100%}
   .loch{position:relative;border-radius:50%;
         background:radial-gradient(circle at 50% 40%,#05040c,#0a0817 70%,#1a1030);
@@ -67,8 +67,8 @@
   <section>
     <h2>Bären klopfen</h2>
     <p class="lead">
-      Der Bär kommt aus einem der zwölf Löcher hoch – tipp ihn an, bevor er wieder verschwindet.
-      Mit jeder Runde kommen mehr Bären und sie werden schneller. Am Handy tippen, am PC klicken.
+      Der Bär kommt aus einem der zwölf Löcher hoch – tipp ihn an, bevor er verschwindet.
+      Mit jeder Runde wird es schneller.
     </p>
 
     <div class="wrap">
@@ -271,6 +271,8 @@ function rundeEnde(){
 
 function starte(){
   if (laeuft) return;
+  var f = document.getElementById('feld');
+  if (f) f.scrollIntoView({block:'center', behavior:'smooth'});
   if (restzeit <= 0 || punkte === 0){
     // erste Runde oder nach Ende: weiterzaehlen
   }
