@@ -105,6 +105,46 @@ var meld = document.getElementById('meldung');
 var walzen = [document.getElementById('w1'), document.getElementById('w2'), document.getElementById('w3')];
 bestFeld.textContent = best;
 
+
+// --- Toene: kurzes Bing bei Gewinn, laengeres Jingle bei drei Kronen ---
+var tonCtx = null;
+function tonBereit(){
+  try {
+    if (!tonCtx) tonCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (tonCtx.state === 'suspended') tonCtx.resume();
+    return tonCtx;
+  } catch (e) { return null; }
+}
+function tonSpielen(freq, start, dauer, laut){
+  var c = tonBereit();
+  if (!c) return;
+  var o = c.createOscillator(), g = c.createGain();
+  o.type = 'triangle';
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0, c.currentTime + start);
+  g.gain.linearRampToValueAtTime(laut, c.currentTime + start + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + start + dauer);
+  o.connect(g); g.connect(c.destination);
+  o.start(c.currentTime + start);
+  o.stop(c.currentTime + start + dauer + 0.02);
+}
+function bing(){                       // kurzer Muenzklang bei jedem Gewinn
+  tonSpielen(988,  0,    0.16, 0.18);
+  tonSpielen(1319, 0.09, 0.22, 0.14);
+}
+function kronenJingle(){               // drei Kronen: laengeres Jingle
+  tonSpielen(784,  0.00, 0.16, 0.20);
+  tonSpielen(988,  0.14, 0.16, 0.20);
+  tonSpielen(1319, 0.28, 0.18, 0.20);
+  tonSpielen(1568, 0.44, 0.45, 0.22);
+}
+function baerenJingle(){               // drei Baeren: der grosse Gewinn
+  tonSpielen(523,  0.00, 0.14, 0.20);
+  tonSpielen(659,  0.12, 0.14, 0.20);
+  tonSpielen(784,  0.24, 0.14, 0.20);
+  tonSpielen(1047, 0.38, 0.60, 0.24);
+}
+
 function zieheSymbol(){
   var summe = 0, i;
   for (i = 0; i < SYMBOLE.length; i++) summe += SYMBOLE[i].gewicht;
@@ -125,6 +165,7 @@ function auszahlung(a, b, c){
   if (b.name === 'baer') baeren++;
   if (c.name === 'baer') baeren++;
   if (baeren === 2) return 20;
+  if (a.name === 'krone' && b.name === 'krone' && c.name === 'krone') return 60;  // drei Kronen: mehr
   if (a.name === b.name && b.name === c.name) return 30;
   if (a.name === b.name || b.name === c.name || a.name === c.name) return 5;
   return 0;
@@ -132,6 +173,7 @@ function auszahlung(a, b, c){
 
 function drehen(){
   if (dreht) return;
+  tonBereit();
   if (geld < EINSATZ){ meld.textContent = 'Kein Spielgeld mehr – tipp auf „Neues Spiel".'; return; }
   dreht = true;
   geld -= EINSATZ; geldFeld.textContent = geld;
@@ -162,9 +204,21 @@ function abschluss(e){
   gewinn = g; gewinnFeld.textContent = g;
   geld += g; geldFeld.textContent = geld;
   dreht = false;
-  if (g >= 100) meld.textContent = 'Drei Bären! Bonus +100. Stark!';
-  else if (g > 0) meld.textContent = 'Gewinn: +' + g + ' Spielgeld.';
-  else meld.textContent = 'Nichts diesmal – nochmal drehen?';
+  var dreiKronen = (e[0].name === 'krone' && e[1].name === 'krone' && e[2].name === 'krone');
+  var dreiBaeren = (e[0].name === 'baer' && e[1].name === 'baer' && e[2].name === 'baer');
+
+  if (dreiBaeren){
+    meld.textContent = 'Drei Bären! Bonus +100. Stark!';
+    baerenJingle();
+  } else if (dreiKronen){
+    meld.textContent = 'Drei Kronen! Bonus +60.';
+    kronenJingle();
+  } else if (g > 0){
+    meld.textContent = 'Gewinn: +' + g + ' Spielgeld.';
+    bing();
+  } else {
+    meld.textContent = 'Nichts diesmal – nochmal drehen?';
+  }
   if (g > best){
     best = g;
     localStorage.setItem('djbaer_slot_best', String(best));
