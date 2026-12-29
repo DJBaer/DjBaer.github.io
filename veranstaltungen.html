@@ -21,6 +21,20 @@
              border-radius:16px;box-shadow:0 0 28px rgba(255,47,176,.35)}
   footer{margin-top:34vh}
 </style>
+<style>
+  .countdown{margin:18px auto 6px;max-width:640px;text-align:center;
+             border:2px solid rgba(34,224,255,.45);border-radius:16px;padding:14px 12px;
+             background:rgba(7,6,15,.55)}
+  .countdown h3{margin:0 0 10px;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .cd-reihe{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .cd-feld{min-width:74px;background:#0d0b1c;border:1px solid rgba(255,255,255,.10);
+           border-radius:12px;padding:8px 6px}
+  .cd-zahl{display:block;font-size:1.8rem;font-weight:900;color:#ff2b2b;
+           text-shadow:0 0 12px rgba(255,40,40,.85);line-height:1.1}
+  .cd-text{display:block;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+  .cd-datum{margin:0 0 10px;font-size:.95rem;font-weight:bold;color:#fff;letter-spacing:.03em}
+  .cd-los{color:#7CFFB2;font-size:1.4rem;font-weight:900;text-shadow:0 0 14px rgba(124,255,178,.7)}
+</style>
 </head>
 <body>
 
@@ -44,6 +58,17 @@
     <div class="laufband">
       <span>Unsere Partys sind privat – wir feiern nur im Familien- und Freundeskreis.
       Du kennst jemanden von uns und würdest gerne mal mitkommen? Dann schreib uns kurz, damit wir wissen, wer kommt. &nbsp;&middot;&nbsp;</span>
+    </div>
+
+    <div class="countdown" id="countdown">
+      <h3>Bis zur Party</h3>
+      <p class="cd-datum">Samstag, 16. Januar 2027 &middot; Start 19 Uhr</p>
+      <div class="cd-reihe">
+        <div class="cd-feld"><span class="cd-zahl" id="cd-tage">–</span><span class="cd-text">Tage</span></div>
+        <div class="cd-feld"><span class="cd-zahl" id="cd-std">–</span><span class="cd-text">Stunden</span></div>
+        <div class="cd-feld"><span class="cd-zahl" id="cd-min">–</span><span class="cd-text">Minuten</span></div>
+        <div class="cd-feld"><span class="cd-zahl" id="cd-sek">–</span><span class="cd-text">Sekunden</span></div>
+      </div>
     </div>
 
     <div class="flyer">
@@ -96,6 +121,39 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+})();
+</script>
+
+<script>
+(function(){
+  // Party: Samstag, 16. Januar 2027, 19:00 Uhr (Ortszeit des Betrachters)
+  var ziel = new Date(2027, 0, 16, 19, 0, 0).getTime();
+  var t = document.getElementById('cd-tage');
+  var h = document.getElementById('cd-std');
+  var m = document.getElementById('cd-min');
+  var sec = document.getElementById('cd-sek');
+  var box = document.getElementById('countdown');
+  function zwei(n){ return (n < 10 ? '0' : '') + n; }
+  function tick(){
+    var jetzt = new Date().getTime();
+    var rest = ziel - jetzt;
+    if (rest <= 0){
+      box.innerHTML = '<div class="cd-los">Die Party läuft – kommt vorbei!</div>';
+      clearInterval(lauf);
+      return;
+    }
+    var s = Math.floor(rest / 1000);
+    var tage = Math.floor(s / 86400);
+    var std  = Math.floor((s % 86400) / 3600);
+    var min  = Math.floor((s % 3600) / 60);
+    var sek  = s % 60;
+    t.textContent = tage;
+    h.textContent = zwei(std);
+    m.textContent = zwei(min);
+    sec.textContent = zwei(sek);
+  }
+  tick();
+  var lauf = setInterval(tick, 1000);
 })();
 </script>
 
