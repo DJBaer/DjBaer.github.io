@@ -306,9 +306,13 @@ function abschluss(e){
 document.getElementById('drehen').addEventListener('click', drehen);
 document.getElementById('eintragen').addEventListener('click', eintragen);
 document.getElementById('spielername').addEventListener('keydown', function(e){
+  e.stopPropagation();
   if (e.key === 'Enter'){ e.preventDefault(); eintragen(); }
 });
 document.addEventListener('keydown', function(e){
+  var z = e.target || {};
+  var imFeld = (z.tagName === 'INPUT' || z.tagName === 'TEXTAREA' || z.isContentEditable);
+  if (imFeld) return;                      // im Namensfeld tippen: keine Walzen
   if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); drehen(); }
 });
 document.getElementById('neu').addEventListener('click', function(){
