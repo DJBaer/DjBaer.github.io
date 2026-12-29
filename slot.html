@@ -22,6 +22,18 @@
   .hinweis{color:var(--muted);font-size:.8rem;text-align:center;max-width:620px}
   .knoepfe{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
   #drehen{font-size:1.05rem;padding:14px 26px}
+  .namebox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .namebox input{padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+                 background:#0d0b1c;color:#fff;font-size:.95rem;min-width:180px}
+  .liste{margin-top:8px;width:100%;max-width:520px}
+  .liste table{width:100%;border-collapse:collapse}
+  .liste th,.liste td{padding:7px 9px;text-align:left;font-size:.85rem;
+                      border-bottom:1px solid rgba(255,255,255,.08)}
+  .liste th{color:var(--muted);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+  .liste td.p{text-align:right;font-weight:bold;color:var(--cyan)}
+  .liste .med{width:1.6em}
+  .liste .leer{color:var(--muted);font-size:.82rem;text-align:center;padding:10px}
+
 </style>
 </head>
 <body>
@@ -53,6 +65,8 @@
         <span>Spielgeld: <b id="geld">100</b></span>
         <span>Letzter Gewinn: <b id="gewinn">0</b></span>
         <span>Beste Runde: <b id="best">0</b></span>
+        <span>Punkte: <b id="punkte">0</b></span>
+        <span>Runden: <b id="level">0</b></span>
       </div>
 
       <div class="gehaeuse">
@@ -63,12 +77,25 @@
         </div>
       </div>
 
+      <div class="namebox">
+        <input id="spielername" type="text" maxlength="16" placeholder="Dein Name für die Liste" autocomplete="off">
+        <button class="btn ghost" id="eintragen">Eintragen</button>
+      </div>
+
       <p id="meldung">Tipp auf „Walzen drehen"!</p>
       <div class="knoepfe">
         <button class="btn" id="drehen">Walzen drehen</button>
         <button class="btn ghost" id="neu">Neues Spiel</button>
       </div>
       <p class="hinweis">Spielgeld ist nur zum Spaß. Mit echtem Geld wäre es ein Glücksspiel – das darf diese Seite nicht.</p>
+
+      <div class="liste">
+        <table>
+          <thead><tr><th class="med"></th><th>Spieler</th><th>Punkte</th><th>Level</th></tr></thead>
+          <tbody id="listeKorpus"></tbody>
+        </table>
+      </div>
+      <p class="hinweis">Diese Liste gilt nur für dieses Gerät. Jeder trägt sich ein, dann spielt der Nächste.</p>
     </div>
   </section>
 </main>
@@ -96,6 +123,7 @@ var SYMBOLE = [
 ];
 var EINSATZ = 5;
 var geld = 100, gewinn = 0, dreht = false;
+var punkte = 0, level = 1;
 var best = parseInt(localStorage.getItem('djbaer_slot_best') || '0', 10);
 
 var geldFeld = document.getElementById('geld');
@@ -143,6 +171,52 @@ function baerenJingle(){               // drei Baeren: der grosse Gewinn
   tonSpielen(659,  0.12, 0.14, 0.20);
   tonSpielen(784,  0.24, 0.14, 0.20);
   tonSpielen(1047, 0.38, 0.60, 0.24);
+}
+
+
+// --- Bestenliste: fuenf Plaetze, nur auf diesem Geraet ---
+var MEDAILLEN = ['\uD83E\uDD47', '\uD83E\uDD48', '\uD83E\uDD49', '', ''];
+function listeLaden(){
+  try { return JSON.parse(localStorage.getItem('djbaer_slot_liste') || '[]'); }
+  catch (e) { return []; }
+}
+function listeSpeichern(l){
+  try { localStorage.setItem('djbaer_slot_liste', JSON.stringify(l)); } catch (e) {}
+}
+function listeZeichnen(){
+  var l = listeLaden();
+  var t = document.getElementById('listeKorpus');
+  if (!t) return;
+  if (!l.length){
+    t.innerHTML = '<tr><td class="leer" colspan="4">Noch niemand eingetragen.</td></tr>';
+    return;
+  }
+  var h = '';
+  for (var i = 0; i < l.length; i++){
+    h += '<tr><td class="med">' + (MEDAILLEN[i] || '') + '</td>' +
+         '<td>' + l[i].name + '</td>' +
+         '<td class="p">' + l[i].punkte + '</td>' +
+         '<td class="p">' + l[i].level + '</td></tr>';
+  }
+  t.innerHTML = h;
+}
+function nameMerken(){
+  var f = document.getElementById('spielername');
+  if (!f) return '';
+  try { return localStorage.getItem('djbaer_slot_name') || f.value || ''; } catch (e) { return f.value || ''; }
+}
+function eintragen(){
+  var f = document.getElementById('spielername');
+  var n = (f && f.value ? f.value : '').trim();
+  if (!n){ meld.textContent = 'Schreib erst deinen Namen ins Feld.'; return; }
+  try { localStorage.setItem('djbaer_slot_name', n); } catch (e) {}
+  var l = listeLaden();
+  l.push({ name: n, punkte: punkte, level: level, datum: new Date().toISOString().slice(0,10) });
+  l.sort(function(a, b){ return b.punkte - a.punkte || b.level - a.level; });
+  l = l.slice(0, 5);
+  listeSpeichern(l);
+  listeZeichnen();
+  meld.textContent = n + ' steht jetzt mit ' + punkte + ' Punkten in der Liste.';
 }
 
 function zieheSymbol(){
@@ -203,6 +277,9 @@ function abschluss(e){
   var g = auszahlung(e[0], e[1], e[2]);
   gewinn = g; gewinnFeld.textContent = g;
   geld += g; geldFeld.textContent = geld;
+  punkte += g; level++;
+  var pf = document.getElementById('punkte'); if (pf) pf.textContent = punkte;
+  var lf = document.getElementById('level');  if (lf) lf.textContent = level;
   dreht = false;
   var dreiKronen = (e[0].name === 'krone' && e[1].name === 'krone' && e[2].name === 'krone');
   var dreiBaeren = (e[0].name === 'baer' && e[1].name === 'baer' && e[2].name === 'baer');
@@ -227,13 +304,19 @@ function abschluss(e){
 }
 
 document.getElementById('drehen').addEventListener('click', drehen);
+document.getElementById('eintragen').addEventListener('click', eintragen);
+document.getElementById('spielername').addEventListener('keydown', function(e){
+  if (e.key === 'Enter'){ e.preventDefault(); eintragen(); }
+});
 document.addEventListener('keydown', function(e){
   if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); drehen(); }
 });
 document.getElementById('neu').addEventListener('click', function(){
   if (dreht) return;
-  geld = 100; gewinn = 0;
+  geld = 100; gewinn = 0; punkte = 0; level = 0;
   geldFeld.textContent = geld; gewinnFeld.textContent = 0;
+  var pf = document.getElementById('punkte'); if (pf) pf.textContent = 0;
+  var lf = document.getElementById('level');  if (lf) lf.textContent = 0;
   zeige(walzen[0], SYMBOLE[1]); zeige(walzen[1], SYMBOLE[2]); zeige(walzen[2], SYMBOLE[3]);
   meld.textContent = 'Neues Spiel – tipp auf „Walzen drehen"!';
 });
@@ -241,6 +324,8 @@ document.getElementById('neu').addEventListener('click', function(){
 zeige(walzen[0], SYMBOLE[1]);
 zeige(walzen[1], SYMBOLE[2]);
 zeige(walzen[2], SYMBOLE[3]);
+var nf = document.getElementById('spielername'); if (nf) nf.value = nameMerken();
+listeZeichnen();
 </script>
 
 </body>
