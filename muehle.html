@@ -11,7 +11,7 @@
   .leiste{display:flex;gap:16px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;
           font-size:.72rem;flex-wrap:wrap;justify-content:center}
   .leiste b{color:var(--cyan)}
-  .brettbox{position:relative;width:100%;max-width:900px}
+  .brettbox{position:relative;width:100%;max-width:620px}
   .brettbox canvas{display:block;width:100%;border-radius:16px;
          box-shadow:0 0 34px rgba(34,224,255,.3);touch-action:none;cursor:pointer}
   #meldung{color:var(--cyan);font-weight:bold;text-align:center;min-height:1.5em;max-width:560px;font-size:1rem}
@@ -57,7 +57,7 @@
       </div>
 
       <div class="brettbox">
-        <canvas id="brett" width="900" height="900"></canvas>
+        <canvas id="brett" width="620" height="620"></canvas>
       </div>
 
       <p id="meldung">Tipp auf Start – dann setzt du den ersten Stein.</p>
@@ -118,8 +118,8 @@ var bestF = document.getElementById('best'), meld = document.getElementById('mel
 // Punktindex 0..23, im Uhrzeigersinn aussen nach innen
 var P = [];      // {x, y, ring, pos}
 function punkteBauen(){
-  var mitten = [W/2, 450];
-  var groessen = [440, 304, 170];
+  var mitten = [W/2, 310];
+  var groessen = [560, 372, 186];
   var i = 0;
   for (var r = 0; r < 3; r++){
     var g = groessen[r];
@@ -478,14 +478,14 @@ function zeichne(){
 
   // Linien der Quadrate
   ctx.strokeStyle = 'rgba(255,240,215,.9)';
-  ctx.lineWidth = 7;
-  var mitten = [W/2, 450];
+  ctx.lineWidth = 5;
+  var mitten = [W/2, 310];
   for (var r = 0; r < 3; r++){
-    var gr = [440, 304, 170][r];
+    var gr = [560, 372, 186][r];
     ctx.strokeRect(mitten[0] - gr/2, mitten[1] - gr/2, gr, gr);
   }
   // Speichen
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 5;
   var speichen = [1, 3, 5, 7];
   for (var s = 0; s < speichen.length; s++){
     var a = P[speichen[s]];
@@ -501,13 +501,13 @@ function zeichne(){
     var p = P[i];
     // Sockel
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 30, 0, Math.PI*2);
+    ctx.arc(p.x, p.y, 24, 0, Math.PI*2);
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.fill();
 
     if (brett[i] === 0){
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
+      ctx.arc(p.x, p.y, 12, 0, Math.PI*2);
       ctx.fillStyle = 'rgba(255,255,255,.35)';
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.7)';
@@ -523,7 +523,7 @@ function zeichne(){
       }
     } else {
       var istWeiss = brett[i] === 1;
-      var sg = ctx.createRadialGradient(p.x - 7, p.y - 8, 2, p.x, p.y, 27);
+      var sg = ctx.createRadialGradient(p.x - 6, p.y - 7, 2, p.x, p.y, 21);
       if (istWeiss){
         sg.addColorStop(0, '#ffffff');
         sg.addColorStop(0.6, '#f0f2f5');
@@ -534,7 +534,7 @@ function zeichne(){
         sg.addColorStop(1, '#0b0e13');
       }
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 27, 0, Math.PI*2);
+      ctx.arc(p.x, p.y, 21, 0, Math.PI*2);
       ctx.fillStyle = sg;
       ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,.55)';
@@ -542,14 +542,14 @@ function zeichne(){
       ctx.stroke();
       // Glanz
       ctx.beginPath();
-      ctx.arc(p.x - 7, p.y - 8, 6.5, 0, Math.PI*2);
+      ctx.arc(p.x - 6, p.y - 7, 5.2, 0, Math.PI*2);
       ctx.fillStyle = 'rgba(255,255,255,.55)';
       ctx.fill();
 
       // ausgewählt
       if (gewaehlt === i){
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 34, 0, Math.PI*2);
+        ctx.arc(p.x, p.y, 27, 0, Math.PI*2);
         ctx.strokeStyle = '#ffd400';
         ctx.lineWidth = 3.5;
         ctx.stroke();
@@ -557,7 +557,7 @@ function zeichne(){
       // wegnehmbar
       if (nehmeWeg && dran === 1 && brett[i] === 2){
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 34, 0, Math.PI*2);
+        ctx.arc(p.x, p.y, 27, 0, Math.PI*2);
         ctx.strokeStyle = 'rgba(255,60,60,.9)';
         ctx.lineWidth = 3;
         ctx.stroke();
@@ -611,7 +611,7 @@ function punktAusEreignis(e){
     var d = dx*dx + dy*dy;
     if (d < bestD){ bestD = d; bestI = i; }
   }
-  if (bestD > 56*56) return -1;
+  if (bestD > 46*46) return -1;
   return bestI;
 }
 
