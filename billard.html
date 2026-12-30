@@ -50,6 +50,7 @@
         <span>Kugeln <b id="k">15</b></span>
         <span>Stöße <b id="s">0</b></span>
         <span>Bestwert <b id="best">0</b></span>
+        <span id="tischstand">Tisch frei</span>
       </div>
 
       <div class="tischbox">
@@ -116,6 +117,7 @@ var TASCHEN = [
 var pF = document.getElementById('p'), kF = document.getElementById('k');
 var sF = document.getElementById('s'), bestF = document.getElementById('best');
 var meld = document.getElementById('meldung');
+var tischF = document.getElementById('tischstand');
 
 var KUGELN = [
   { nr: 0,  farbe:'#f7f7f2', streifen:false },   // weiss
@@ -375,7 +377,13 @@ var REIBUNG = 0.9885;
 var MINDEST = 0.06;
 
 function stossen(){
-  if (rollt || vorbei || !laeuft) return;
+  if (vorbei || !laeuft) return;
+  if (rollt) return;
+  // warten, bis wirklich alles steht
+  for (var q = 0; q < kugeln.length; q++){
+    if (kugeln[q].drin) continue;
+    if (Math.abs(kugeln[q].vx) > 0.02 || Math.abs(kugeln[q].vy) > 0.02) return;
+  }
   var weiss = kugeln[0];
   if (weiss.drin) return;
   weiss.vx = Math.cos(zielWinkel) * (2.6 + wucht * 9.4);
@@ -410,6 +418,10 @@ function runde(){
   } else if (rollt){
     rollt = false;
     stoesseAuswerten();
+    if (!vorbei){
+      var w2 = kugeln[0];
+      if (!w2.drin) meld.textContent = 'Bereit für den nächsten Stoß – zieh an der weißen Kugel.';
+    }
   }
 
   zeichne();
@@ -546,7 +558,8 @@ c.addEventListener('pointermove', function(e){
 });
 c.addEventListener('pointerup', function(){
   if (!zieht) return;
-  zieht = false; zugStart = null;
+  zieht = false;
+  zugStart = null;
   stossen();
 });
 c.addEventListener('pointercancel', function(){ zieht = false; zugStart = null; });
@@ -569,6 +582,7 @@ document.getElementById('start').addEventListener('click', function(){
   pF.textContent = 0; sF.textContent = 0; kF.textContent = 15;
   zielWinkel = Math.PI * 1.5; wucht = 0.55;
   aufbauen();
+  zieht = false; zugStart = null;
   meld.textContent = 'Los! Zieh an der weißen Kugel nach hinten.';
   if (ticker) clearInterval(ticker);
   ticker = setInterval(runde, 18);
