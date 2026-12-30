@@ -377,13 +377,8 @@ var REIBUNG = 0.9885;
 var MINDEST = 0.06;
 
 function stossen(){
-  if (vorbei || !laeuft) return;
-  if (rollt) return;
-  // warten, bis wirklich alles steht
-  for (var q = 0; q < kugeln.length; q++){
-    if (kugeln[q].drin) continue;
-    if (Math.abs(kugeln[q].vx) > 0.02 || Math.abs(kugeln[q].vy) > 0.02) return;
-  }
+  if (vorbei || !laeuft || rollt) return;
+  if (!alleStehen()) return;
   var weiss = kugeln[0];
   if (weiss.drin) return;
   weiss.vx = Math.cos(zielWinkel) * (2.6 + wucht * 9.4);
@@ -394,14 +389,24 @@ function stossen(){
   meld.textContent = 'Stoß ' + stoss;
 }
 
-function runde(){
-  if (!laeuft){ return; }
+function alleStehen(){
+  for (var i = 0; i < kugeln.length; i++){
+    var k = kugeln[i];
+    if (k.drin) continue;
+    if (Math.abs(k.vx) > 0.02 || Math.abs(k.vy) > 0.02) return false;
+  }
+  return true;
+}
 
+function runde(){
+  if (!laeuft) return;
+
+  // Bewegen: laeuft, solange irgendeine Kugel in Bewegung ist
   var bewegt = false;
   for (var i = 0; i < kugeln.length; i++){
     var k = kugeln[i];
     if (k.drin) continue;
-    if (rollt || Math.abs(k.vx) > MINDEST || Math.abs(k.vy) > MINDEST){
+    if (k.vx !== 0 || k.vy !== 0){
       k.x += k.vx; k.y += k.vy;
       k.vx *= REIBUNG; k.vy *= REIBUNG;
       if (Math.abs(k.vx) < MINDEST) k.vx = 0;
@@ -415,7 +420,10 @@ function runde(){
     taschenPruefen();
     kugelStoesse();
     versenkteZaehlen();
-  } else if (rollt){
+  }
+
+  // Wenn nichts mehr laeuft und ein Stoss offen war: auswerten und freigeben
+  if (rollt && !bewegt && alleStehen()){
     rollt = false;
     stoesseAuswerten();
     if (!vorbei){
