@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vier Gewinnt – DJ Bär</title>
+<meta name="description" content="Vier Gewinnt bei DJ Bär: Steine fallen lassen und vier in eine Reihe bringen – gegen den Computer.">
+<link rel="stylesheet" href="style.css">
+<style>
+  .vg{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:14px}
+  .leiste{display:flex;gap:16px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;
+          font-size:.72rem;flex-wrap:wrap;justify-content:center}
+  .leiste b{color:var(--cyan)}
+  .brettbox{position:relative;width:100%;max-width:560px}
+  .brettbox canvas{display:block;width:100%;border-radius:16px;
+         box-shadow:0 0 34px rgba(34,224,255,.3);touch-action:none;cursor:pointer}
+  #meldung{color:var(--cyan);font-weight:bold;text-align:center;min-height:1.5em;max-width:560px;font-size:1rem}
+  .knoepfe{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .schwer{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;
+          font-size:.78rem;color:var(--muted)}
+  .hinweis{color:var(--muted);font-size:.76rem;text-align:center;max-width:560px;line-height:1.5}
+  .namebox{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .vgliste{margin:14px auto 0;max-width:420px}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <span class="brand">DJ Bär &middot; Bar</span>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a class="active" href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+</header>
+
+<main>
+  <section>
+    <h2>Vier Gewinnt</h2>
+    <p class="lead">
+      Tipp auf eine Spalte, dann fällt dein Stein hinein. Wer zuerst vier in eine Reihe bringt –
+      waagerecht, senkrecht oder schräg – hat gewonnen. Du spielst gegen den Computer.
+    </p>
+
+    <div class="vg">
+      <div class="leiste">
+        <span>Punkte <b id="punkte">0</b></span>
+        <span>Siege <b id="siege">0</b></span>
+        <span>Niederlagen <b id="nieder">0</b></span>
+        <span>Serie <b id="serie">0</b></span>
+        <span>Bestwert <b id="best">0</b></span>
+      </div>
+
+      <div class="brettbox">
+        <canvas id="brett" width="560" height="520"></canvas>
+      </div>
+
+      <p id="meldung">Tipp auf Start – dann legst du den ersten Stein.</p>
+      <div class="knoepfe">
+        <button class="btn" id="start">Neues Spiel</button>
+        <button class="btn ghost" id="zurueck">Zug zurück</button>
+      </div>
+      <div class="schwer">
+        <span>Schwierigkeit:</span>
+        <button class="btn ghost" id="st1">Leicht</button>
+        <button class="btn ghost" id="st2">Mittel</button>
+        <button class="btn ghost" id="st3">Schwer</button>
+      </div>
+      <p class="hinweis">
+        Am Handy einfach auf die Spalte tippen, am PC klicken. Der Knopf „Zug zurück“ nimmt
+        deinen letzten Stein und den Antwortzug des Computers zurück.
+      </p>
+
+      <div class="namebox">
+        <input id="spielername" type="text" maxlength="16" placeholder="Dein Name für die Liste" autocomplete="off">
+        <button class="btn ghost" id="eintragen">Eintragen</button>
+      </div>
+
+      <div class="liste vgliste">
+        <table>
+          <thead><tr><th></th><th>Spieler</th><th>Punkte</th></tr></thead>
+          <tbody id="listeKorpus"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+  <p>&copy; 2026 DJ Bär &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
+</footer>
+
+<script>
+var c = document.getElementById('brett');
+var ctx = c.getContext('2d');
+var W = c.width, H = c.height;
+
+var SPALTEN = 7, REIHEN = 6;
+var ZELL_W = W / SPALTEN;
+var ZELL_H = (H - 46 - 40) / REIHEN;
+var RAND_OBEN = 46;
+
+var punkteF = document.getElementById('punkte');
+var siegeF = document.getElementById('siege'), niederF = document.getElementById('nieder');
+var serieF = document.getElementById('serie'), bestF = document.getElementById('best');
+var meld = document.getElementById('meldung');
+
+var feld = [];                 // 0 leer, 1 Spieler, 2 Computer
+var laeuft = false, vorbei = false, dran = true;    // dran: Spieler ist am Zug
+var siegD = 0, niederlagen = 0, punkte = 0;
+var serie = 0;
+var best = parseInt(localStorage.getItem('djbaer_vg_best') || '0', 10);
+var stufe = parseInt(localStorage.getItem('djbaer_vg_stufe') || '2', 10);
+bestF.textContent = best;
+punkteF.textContent = 0;
+
+var fallStein = null;          // { spalte, y, ziel, spieler }
+var gewinnLinie = null;
+var zeigerSpalte = -1;
+var ticker = null;
+var verlauf = [];              // für Zug zurück
+
+function leeresBrett(){
+  var f = [];
+  for (var r = 0; r < REIHEN; r++){
+    f.push([]);
+    for (var s = 0; s < SPALTEN; s++) f[r].push(0);
+  }
+  return f;
+}
+
+function freieReihe(s){
+  for (var r = REIHEN - 1; r >= 0; r--) if (!feld[r][s]) return r;
+  return -1;
+}
+
+function zugMachen(s, spieler){
+  var r = freieReihe(s);
+  if (r < 0) return false;
+  feld[r][s] = spieler;
+  verlauf.push({ r: r, s: s });
+  return true;
+}
+
+// ---- Gewinnprüfung ----
+function vierInReihe(f, spieler){
+  var richtungen = [[0,1],[1,0],[1,1],[1,-1]];
+  for (var r = 0; r < REIHEN; r++){
+    for (var s = 0; s < SPALTEN; s++){
+      if (f[r][s] !== spieler) continue;
+      for (var d = 0; d < 4; d++){
+        var dr = richtungen[d][0], ds = richtungen[d][1];
+        var linie = [{ r: r, s: s }];
+        var rr = r + dr, ss = s + ds;
+        while (rr >= 0 && rr < REIHEN && ss >= 0 && ss < SPALTEN && f[rr][ss] === spieler){
+          linie.push({ r: rr, s: ss });
+          rr += dr; ss += ds;
+        }
+        if (linie.length >= 4) return linie;
+      }
+    }
+  }
+  return null;
+}
+
+function brettVoll(f){
+  for (var s = 0; s < SPALTEN; s++) if (freieReiheIn(f, s) >= 0) return false;
+  return true;
+}
+function freieReiheIn(f, s){
+  for (var r = REIHEN - 1; r >= 0; r--) if (!f[r][s]) return r;
+  return -1;
+}
+
+// ---- Computer ----
+function computerZug(){
+  var moeglich = [];
+  for (var s = 0; s < SPALTEN; s++) if (freieReihe(s) >= 0) moeglich.push(s);
+  if (!moeglich.length) return -1;
+
+  // leicht: manchmal einfach irgendwo
+  if (stufe === 1 && Math.random() < 0.55){
+    return moeglich[Math.floor(Math.random()*moeglich.length)];
+  }
+
+  // 1. eigenen Sieg nehmen
+  for (var a = 0; a < moeglich.length; a++){
+    var sA = moeglich[a];
+    var rA = freieReihe(sA);
+    feld[rA][sA] = 2;
+    var w = vierInReihe(feld, 2);
+    feld[rA][sA] = 0;
+    if (w) return sA;
+  }
+
+  // 2. Gegner blocken (ab Stufe 2)
+  if (stufe >= 2){
+    for (var b = 0; b < moeglich.length; b++){
+      var sB = moeglich[b];
+      var rB = freieReihe(sB);
+      feld[rB][sB] = 1;
+      var w2 = vierInReihe(feld, 1);
+      feld[rB][sB] = 0;
+      if (w2) return sB;
+    }
+  }
+
+  // 3. schwer: die Mitte bevorzugen und zwei Züge vorausdenken
+  if (stufe === 3){
+    var besteWahl = moeglich[0], besterWert = -1;
+    for (var i = 0; i < moeglich.length; i++){
+      var s3 = moeglich[i];
+      var r3 = freieReihe(s3);
+      feld[r3][s3] = 2;
+      var wert = bewerten(s3);
+      feld[r3][s3] = 0;
+      if (wert > besterWert){ besterWert = wert; besteWahl = s3; }
+    }
+    return besteWahl;
+  }
+
+  // mittel: Mitte und Nachbarschaft bevorzugen
+  var werte = [];
+  for (var j = 0; j < moeglich.length; j++){
+    var sM = moeglich[j];
+    var mitte = 3 - Math.abs(sM - 3);
+    werte.push({ s: sM, w: mitte + Math.random() });
+  }
+  werte.sort(function(x,y){ return y.w - x.w; });
+  return werte[0].s;
+}
+
+function bewerten(s){
+  var punkte = 3 - Math.abs(s - 3);
+  // eigene Dreierreihen zählen
+  var richtungen = [[0,1],[1,0],[1,1],[1,-1]];
+  for (var r = 0; r < REIHEN; r++){
+    for (var ss = 0; ss < SPALTEN; ss++){
+      if (feld[r][ss] !== 2) continue;
+      for (var d = 0; d < 4; d++){
+        var dr = richtungen[d][0], ds = richtungen[d][1];
+        var anzahl = 1;
+        for (var k = 1; k < 4; k++){
+          var rr = r + dr*k, sss = ss + ds*k;
+          if (rr < 0 || rr >= REIHEN || sss < 0 || sss >= SPALTEN) break;
+          if (feld[rr][sss] === 2) anzahl++;
+          else break;
+        }
+        if (anzahl >= 3) punkte += anzahl * 2;
+      }
+    }
+  }
+  return punkte;
+}
+
+// ---- Zeichnen ----
+function rundRechteck(x, y, w, h, r){
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+}
+
+function fach(){
+  // Steinkasten unter dem Brett
+  var fachH = 52;
+  var fachL = W*0.08, fachR = W - W*0.08;
+  var fachO = H - fachH - 6;
+
+  // Kastenflaeche
+  var kg = ctx.createLinearGradient(0, fachO, 0, fachO + fachH);
+  kg.addColorStop(0, '#122036');
+  kg.addColorStop(0.5, '#0c1524');
+  kg.addColorStop(1, '#070d17');
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(fachL, fachO, fachR - fachL, fachH, 10)
+                : ctx.rect(fachL, fachO, fachR - fachL, fachH);
+  ctx.fillStyle = kg;
+  ctx.fill();
+
+  // Innenkante oben (Schatten) und Rand
+  ctx.strokeStyle = 'rgba(0,0,0,.6)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(fachL + 6, fachO + 3); ctx.lineTo(fachR - 6, fachO + 3);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#1f6fe0';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(fachL, fachO, fachR - fachL, fachH, 10)
+                : ctx.rect(fachL, fachO, fachR - fachL, fachH);
+  ctx.stroke();
+
+  // Mulden mit Steinen: 8 Mulden, jede mit einem Stein
+  var anzahl = 8;
+  var innen = (fachR - fachL) - 16;
+  var schritt = innen / anzahl;
+  var rad = Math.min(schritt * 0.33, fachH * 0.30);
+  for (var i = 0; i < anzahl; i++){
+    var mx = fachL + 8 + schritt * (i + 0.5);
+    var my = fachO + fachH/2 + 2;
+
+    // Mulde
+    ctx.beginPath();
+    ctx.arc(mx, my, rad + 3.5, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    ctx.fill();
+
+    // Stein
+    var sg = ctx.createRadialGradient(mx - rad*0.35, my - rad*0.4, rad*0.15, mx, my, rad);
+    if (i % 2 === 0){
+      sg.addColorStop(0, '#fff08a'); sg.addColorStop(0.55, '#ffd400'); sg.addColorStop(1, '#a37f00');
+    } else {
+      sg.addColorStop(0, '#ff8a7a'); sg.addColorStop(0.55, '#e02020'); sg.addColorStop(1, '#8d0d0d');
+    }
+    ctx.beginPath();
+    ctx.arc(mx, my, rad, 0, Math.PI*2);
+    ctx.fillStyle = sg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.45)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    // Glanzpunkt
+    ctx.beginPath();
+    ctx.arc(mx - rad*0.32, my - rad*0.36, rad*0.26, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fill();
+  }
+}
+
+function zeichne(){
+  // Grund und Rahmen
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0a1224');
+  g.addColorStop(1, '#060b16');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // Brettfläche in Knallrot
+  var bg = ctx.createLinearGradient(0, RAND_OBEN, 0, H);
+  bg.addColorStop(0, '#1f6fe0');
+  bg.addColorStop(0.5, '#1758c4');
+  bg.addColorStop(1, '#0d3a8d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, RAND_OBEN, W, H - RAND_OBEN);
+
+  // Spaltenzeiger oben
+  if (!vorbei && laeuft && zeigerSpalte >= 0 && dran){
+    ctx.fillStyle = 'rgba(34,224,255,.22)';
+    ctx.fillRect(zeigerSpalte * ZELL_W, 0, ZELL_W, RAND_OBEN - 6);
+    // Pfeil
+    ctx.fillStyle = 'rgba(34,224,255,.9)';
+    ctx.beginPath();
+    var px = zeigerSpalte*ZELL_W + ZELL_W/2;
+    ctx.moveTo(px, RAND_OBEN - 8);
+    ctx.lineTo(px - 9, RAND_OBEN - 20);
+    ctx.lineTo(px + 9, RAND_OBEN - 20);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Zellen
+  for (var r = 0; r < REIHEN; r++){
+    for (var s = 0; s < SPALTEN; s++){
+      var cx = s * ZELL_W + ZELL_W/2;
+      var cy = RAND_OBEN + r * ZELL_H + ZELL_H/2;
+      var rad = Math.min(ZELL_W, ZELL_H) * 0.38;
+
+      // Loch
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad + 2, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI*2);
+      var lg = ctx.createRadialGradient(cx - rad*0.3, cy - rad*0.3, 1, cx, cy, rad);
+      lg.addColorStop(0, '#101a2c');
+      lg.addColorStop(0.6, '#080d18');
+      lg.addColorStop(1, '#04070d');
+      ctx.fillStyle = lg;
+      ctx.fill();
+
+      var wert = feld[r][s];
+      if (wert === 1 || wert === 2){
+        var fg = ctx.createRadialGradient(cx - rad*0.35, cy - rad*0.4, rad*0.15, cx, cy, rad);
+        if (wert === 1){
+          fg.addColorStop(0, '#fff08a');
+          fg.addColorStop(0.55, '#ffd400');
+          fg.addColorStop(1, '#a37f00');
+        } else {
+          fg.addColorStop(0, '#ff8a7a');
+          fg.addColorStop(0.55, '#e02020');
+          fg.addColorStop(1, '#8d0d0d');
+        }
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI*2);
+        ctx.fillStyle = fg;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.35)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else {
+        // leeres Loch mit Rand
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI*2);
+        ctx.strokeStyle = 'rgba(160,190,220,.18)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // fallender Stein
+  if (fallStein){
+    var fx = fallStein.spalte * ZELL_W + ZELL_W/2;
+    var rad2 = Math.min(ZELL_W, ZELL_H) * 0.38;
+    var fg2 = ctx.createRadialGradient(fx - rad2*0.35, fallStein.y - rad2*0.4, rad2*0.15, fx, fallStein.y, rad2);
+    if (fallStein.spieler === 1){
+      fg2.addColorStop(0, '#fff08a'); fg2.addColorStop(0.55, '#ffd400'); fg2.addColorStop(1, '#a37f00');
+    } else {
+      fg2.addColorStop(0, '#ff8a7a'); fg2.addColorStop(0.55, '#e02020'); fg2.addColorStop(1, '#8d0d0d');
+    }
+    ctx.beginPath();
+    ctx.arc(fx, fallStein.y, rad2, 0, Math.PI*2);
+    ctx.fillStyle = fg2;
+    ctx.fill();
+  }
+
+  // Gewinnlinie hervorheben
+  if (gewinnLinie){
+    ctx.strokeStyle = 'rgba(255,215,60,.95)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    var a = gewinnLinie[0], b = gewinnLinie[gewinnLinie.length-1];
+    ctx.moveTo(a.s*ZELL_W + ZELL_W/2, RAND_OBEN + a.r*ZELL_H + ZELL_H/2);
+    ctx.lineTo(b.s*ZELL_W + ZELL_W/2, RAND_OBEN + b.r*ZELL_H + ZELL_H/2);
+    ctx.stroke();
+  }
+
+  fach();
+
+  // Rasterrahmen
+  ctx.strokeStyle = 'rgba(180,225,255,.6)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(1, RAND_OBEN - 2, W - 2, H - RAND_OBEN + 1);
+}
+
+// ---- Ablauf ----
+function neuesSpiel(){
+  punkte = 0; punkteF.textContent = 0;
+  feld = leeresBrett();
+  verlauf = [];
+  vorbei = false; laeuft = true; dran = true;
+  fallStein = null; gewinnLinie = null;
+  meld.textContent = 'Du bist dran – tipp auf eine Spalte.';
+  zeichne();
+}
+
+function spielerSetzen(s){
+  if (!laeuft || vorbei || !dran) return;
+  var r = freieReihe(s);
+  if (r < 0){ meld.textContent = 'Diese Spalte ist voll.'; return; }
+  fallStein = { spalte: s, y: RAND_OBEN - 10, ziel: RAND_OBEN + r*ZELL_H + ZELL_H/2, spieler: 1 };
+  dran = false;
+  if (!ticker) ticker = setInterval(schleife, 16);
+}
+
+function steinEinrasten(){
+  var s = fallStein.spalte;
+  var r = freieReihe(s);
+  var spieler = fallStein.spieler;
+  fallStein = null;
+  feld[r][s] = spieler;
+  verlauf.push({ r: r, s: s });
+  if (spieler === 1){
+    // Punkte fuer jeden eigenen Stein
+    punkte += 5;
+    punkteF.textContent = punkte;
+  }
+
+  var linie = vierInReihe(feld, spieler);
+  if (linie){
+    gewinnLinie = linie;
+    if (spieler === 1){
+      // Siegbonus je nach Schwierigkeit
+      punkte += 50 * stufe;
+      punkteF.textContent = punkte;
+    }
+    vorbei = true; laeuft = false;
+    if (spieler === 1){
+      siegeD++; serie++;
+      if (serie > best){
+        best = serie;
+        localStorage.setItem('djbaer_vg_best', String(best));
+        bestF.textContent = best;
+      }
+      siegeF.textContent = siegeD; serieF.textContent = serie;
+      meld.textContent = 'Gewonnen! Vier in einer Reihe.';
+    } else {
+      niederlagen++; serie = 0;
+      niederF.textContent = niederlagen; serieF.textContent = 0;
+      meld.textContent = 'Der Computer hat gewonnen. Nochmal?';
+    }
+    zeichne();
+    return;
+  }
+
+  if (brettVoll(feld)){
+    vorbei = true; laeuft = false; serie = 0; serieF.textContent = 0;
+    meld.textContent = 'Unentschieden – das Brett ist voll.';
+    zeichne();
+    return;
+  }
+
+  zeichne();
+
+  if (spieler === 1){
+    // Computer ist dran
+    dran = false;
+    setTimeout(function(){
+      if (!laeuft || vorbei) return;
+      var sC = computerZug();
+      if (sC < 0){ dran = true; return; }
+      var rC = freieReihe(sC);
+      fallStein = { spalte: sC, y: RAND_OBEN - 10, ziel: RAND_OBEN + rC*ZELL_H + ZELL_H/2, spieler: 2 };
+      meld.textContent = 'Der Computer setzt ...';
+    }, 380);
+  } else {
+    dran = true;
+    meld.textContent = 'Du bist dran.';
+  }
+}
+
+function schleife(){
+  if (!fallStein){
+    if (!laeuft) { clearInterval(ticker); ticker = null; }
+    return;
+  }
+  fallStein.y += 9;
+  if (fallStein.y >= fallStein.ziel){
+    fallStein.y = fallStein.ziel;
+    zeichne();
+    steinEinrasten();
+    return;
+  }
+  zeichne();
+}
+
+// ---- Steuerung ----
+function spalteAusEreignis(e){
+  var r = c.getBoundingClientRect();
+  var x = (e.clientX - r.left) * (W / r.width);
+  return Math.max(0, Math.min(SPALTEN - 1, Math.floor(x / ZELL_W)));
+}
+c.addEventListener('pointermove', function(e){
+  var vorher = zeigerSpalte;
+  zeigerSpalte = spalteAusEreignis(e);
+  if (vorher !== zeigerSpalte) zeichne();
+});
+c.addEventListener('pointerleave', function(){ zeigerSpalte = -1; zeichne(); });
+c.addEventListener('pointerdown', function(e){
+  var s = spalteAusEreignis(e);
+  zeigerSpalte = s;
+  spielerSetzen(s);
+});
+
+document.addEventListener('keydown', function(e){
+  var z = e.target || {};
+  if (z.tagName === 'INPUT' || z.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); zeigerSpalte = Math.max(0, (zeigerSpalte < 0 ? 3 : zeigerSpalte) - 1); zeichne(); }
+  if (e.key === 'ArrowRight'){ e.preventDefault(); zeigerSpalte = Math.min(SPALTEN-1, (zeigerSpalte < 0 ? 3 : zeigerSpalte) + 1); zeichne(); }
+  if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); if (zeigerSpalte >= 0) spielerSetzen(zeigerSpalte); }
+});
+
+document.getElementById('start').addEventListener('click', neuesSpiel);
+
+document.getElementById('zurueck').addEventListener('click', function(){
+  if (fallStein) return;
+  if (verlauf.length < 2){ meld.textContent = 'Es gibt noch nichts zurückzunehmen.'; return; }
+  // letzten Computerzug und den eigenen Zug entfernen
+  for (var i = 0; i < 2; i++){
+    var l = verlauf.pop();
+    if (l) feld[l.r][l.s] = 0;
+  }
+  gewinnLinie = null; vorbei = false; laeuft = true; dran = true;
+  meld.textContent = 'Zug zurückgenommen. Du bist dran.';
+  zeichne();
+});
+
+function stufeSetzen(n){
+  stufe = n;
+  try { localStorage.setItem('djbaer_vg_stufe', String(n)); } catch(e){}
+  var namen = ['Leicht','Mittel','Schwer'];
+  meld.textContent = 'Schwierigkeit: ' + namen[n-1];
+  zeichne();
+}
+document.getElementById('st1').addEventListener('click', function(){ stufeSetzen(1); });
+document.getElementById('st2').addEventListener('click', function(){ stufeSetzen(2); });
+document.getElementById('st3').addEventListener('click', function(){ stufeSetzen(3); });
+
+// ---- Bestenliste ----
+var MEDAILLEN = ['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49','',''];
+function listeLaden(){ try { return JSON.parse(localStorage.getItem('djbaer_vg_liste') || '[]'); } catch(e){ return []; } }
+function listeSpeichern(l){ try { localStorage.setItem('djbaer_vg_liste', JSON.stringify(l)); } catch(e){} }
+function listeZeichnen(){
+  var l = listeLaden(), t = document.getElementById('listeKorpus');
+  if (!l.length){ t.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--muted)">Noch niemand eingetragen.</td></tr>'; return; }
+  var h = '';
+  for (var i = 0; i < l.length; i++){
+    h += '<tr><td>' + (MEDAILLEN[i]||'') + '</td><td>' + l[i].name + '</td>' +
+         '<td style="text-align:right;font-weight:bold;color:var(--cyan)">' + l[i].punkte + '</td></tr>';
+  }
+  t.innerHTML = h;
+}
+function eintragen(){
+  var f = document.getElementById('spielername');
+  var n = (f && f.value ? f.value : '').trim();
+  if (!n){ meld.textContent = 'Schreib erst deinen Namen ins Feld.'; return; }
+  try { localStorage.setItem('djbaer_vg_name', n); } catch(e){}
+  var l = listeLaden();
+  l.push({ name: n, punkte: punkte });
+  l.sort(function(a,b){ return b.punkte - a.punkte; });
+  l = l.slice(0, 5);
+  listeSpeichern(l); listeZeichnen();
+  meld.textContent = n + ' steht jetzt mit ' + punkte + ' Punkten in der Liste.';
+}
+document.getElementById('eintragen').addEventListener('click', eintragen);
+document.getElementById('spielername').addEventListener('keydown', function(e){
+  if (e.key === 'Enter'){ e.preventDefault(); eintragen(); }
+});
+
+var nf = document.getElementById('spielername');
+try { nf.value = localStorage.getItem('djbaer_vg_name') || ''; } catch(e){}
+feld = leeresBrett();
+zeichne();
+listeZeichnen();
+</script>
+
+</body>
+</html>
