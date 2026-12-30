@@ -298,85 +298,127 @@ function zugEnde(muehleGeschlossen){
 }
 
 // ---- Computer ----
+function offeneLinien(spieler){
+  // Linien mit 2 eigenen Steinen und 1 leeren Feld = Chance auf Muehle
+  var chancen = 0, fertig = 0;
+  for (var m = 0; m < MUEHLEN.length; m++){
+    var linie = MUEHLEN[m], eigene = 0, leere = 0;
+    for (var k = 0; k < 3; k++){
+      if (brett[linie[k]] === spieler) eigene++;
+      else if (brett[linie[k]] === 0) leere++;
+    }
+    if (eigene === 3) fertig++;
+    else if (eigene === 2 && leere === 1) chancen++;
+  }
+  return { chancen: chancen, fertig: fertig };
+}
+
+// Stellung bewerten: positiv = gut fuer den Computer
+function stellungWert(){
+  var ich = offeneLinien(2);
+  var du  = offeneLinien(1);
+  var wert = 0;
+  wert += ich.fertig * 100;
+  wert -= du.fertig * 150;
+  wert += ich.chancen * 12;
+  wert -= du.chancen * 18;
+  wert += (moeglicheZuege(2).length - moeglicheZuege(1).length) * 1.5;
+  return wert;
+}
+
 function computerDenken(){
   if (vorbei || !laeuft || dran !== 2 || nehmeWeg) return;
   setTimeout(function(){
     if (vorbei || !laeuft || dran !== 2) return;
 
-    // 1. Kann ich eine Mühle schließen?
     var zuege = moeglicheZuege(2);
     if (!zuege.length){ spielPruefen(); return; }
 
-    if (stufe >= 2){
-      for (var m = 0; m < zuege.length; m++){
-        var z = zuege[m];
-        var vorher = brett.slice();
-        if (z.art === 'setzen') brett[z.i] = 2;
-        else { brett[z.von] = 0; brett[z.nach] = 2; }
-        var muehl = muehleBei(z.art === 'setzen' ? z.i : z.nach, 2).length > 0;
-        brett = vorher.slice();
-        if (muehl){ z.muehleSchliessen = true; }
-      }
-    }
-
-    // 2. Mühle des Spielers blockieren (ab Stufe 2)
-    if (stufe >= 2){
-      for (var q = 0; q < zuege.length; q++){
-        var zq = zuege[q];
-        var v2 = brett.slice();
-        if (zq.art === 'setzen') brett[zq.i] = 1;
-        else { brett[zq.von] = 0; brett[zq.nach] = 1; }
-        var blockt = muehleBei(zq.art === 'setzen' ? zq.i : zq.nach, 1).length > 0;
-        brett = v2.slice();
-        if (blockt) zq.blockt = true;
-      }
-    }
-
-    var wahl;
-    if (stufe === 1){
-      wahl = zuege[Math.floor(Math.random()*zuege.length)];
-    } else {
-      zuege.sort(function(a,b){
-        return (b.muehleSchliessen?2:0) + (b.blockt?1:0) - ((a.muehleSchliessen?2:0) + (a.blockt?1:0));
-      });
-      wahl = zuege[0];
-    }
-
-    var muehl = false;
-    if (wahl.art === 'setzen'){
-      setzen(wahl.i, 2);
-      muehl = muehleBei(wahl.i, 2).length > 0;
-      brett[wahl.i] = 2;
-    } else {
-      ziehen(wahl.von, wahl.nach, 2);
-      brett[wahl.nach] = 2;
-      muehl = muehleBei(wahl.nach, 2).length > 0;
-    }
-    zeichne();
-
-    if (muehl){
-      // Gegnerstein wegnehmen
-      var kandidaten = [];
-      for (var i = 0; i < 24; i++){
-        if (brett[i] === 1 && muehleBei(i, 1).length === 0) kandidaten.push(i);
-      }
-      if (!kandidaten.length){
-        for (var i2 = 0; i2 < 24; i2++) if (brett[i2] === 1) kandidaten.push(i2);
-      }
-      var ziel = kandidaten[Math.floor(Math.random()*kandidaten.length)];
-      muehlenSpieler++;
-      wegnehmen(ziel);
-      funkenSpritzen(P[ziel].x, P[ziel].y);
-      meld.textContent = 'Der Computer hat eine Mühle und nimmt dir einen Stein weg.';
+    // Ein leichtes Spiel laesst auch mal etwas aus
+    if (stufe === 1 && Math.random() < 0.45){
+      var lo = zuege[Math.floor(Math.random()*zuege.length)];
+      var muehlL = false;
+      if (lo.art === 'setzen'){ setzen(lo.i, 2); muehlL = muehleBei(lo.i, 2).length > 0; }
+      else { ziehen(lo.von, lo.nach, 2); muehlL = muehleBei(lo.nach, 2).length > 0; }
       zeichne();
-      zeigeStand();
-      setTimeout(function(){ spielPruefen(); if (!vorbei){ dran = 1; zugEnde(false); } }, 700);
+      if (muehlL){ computerWegnehmen(); return; }
+      spielPruefen();
+      if (!vorbei) zugEnde(false);
       return;
     }
 
+    // Jeden Zug ausprobieren und die Stellung danach bewerten
+    var bestZug = zuege[0], bestWert = -1e9;
+    for (var q = 0; q < zuege.length; q++){
+      var zq = zuege[q];
+      var vor = brett.slice();
+      var ziel = (zq.art === 'setzen') ? zq.i : zq.nach;
+      if (zq.art === 'setzen') brett[zq.i] = 2;
+      else { brett[zq.von] = 0; brett[zq.nach] = 2; }
+      var wert = stellungWert();
+      if (muehleBei(ziel, 2).length > 0) wert += 220;      // eigene Muehle besonders gut
+      // wenn der Gegner im naechsten Zug eine Muehle schliessen koennte, abwerten
+      var seine = moeglicheZuege(1);
+      var kannZuschlagen = false;
+      for (var s = 0; s < seine.length; s++){
+        var sz = seine[s];
+        var v2 = brett.slice();
+        if (sz.art === 'setzen') brett[sz.i] = 1;
+        else { brett[sz.von] = 0; brett[sz.nach] = 1; }
+        var zz = (sz.art === 'setzen') ? sz.i : sz.nach;
+        if (muehleBei(zz, 1).length > 0) kannZuschlagen = true;
+        brett = v2.slice();
+      }
+      if (kannZuschlagen) wert -= 260;
+      brett = vor.slice();
+      wert += Math.random() * (stufe === 3 ? 2 : 8);        // etwas Zufall
+      if (wert > bestWert){ bestWert = wert; bestZug = zq; }
+    }
+
+    var muehl = false;
+    if (bestZug.art === 'setzen'){
+      setzen(bestZug.i, 2);
+      muehl = muehleBei(bestZug.i, 2).length > 0;
+    } else {
+      ziehen(bestZug.von, bestZug.nach, 2);
+      muehl = muehleBei(bestZug.nach, 2).length > 0;
+    }
+    zeichne();
+
+    if (muehl){ computerWegnehmen(); return; }
+
     spielPruefen();
     if (!vorbei) zugEnde(false);
-  }, stufe === 3 ? 420 : 320);
+  }, stufe === 3 ? 380 : 300);
+}
+
+function computerWegnehmen(){
+  // Nimmt den Stein, der dem Spieler am meisten nuetzt
+  var kandidaten = [];
+  for (var i = 0; i < 24; i++){
+    if (brett[i] === 1 && muehleBei(i, 1).length === 0) kandidaten.push(i);
+  }
+  if (!kandidaten.length){
+    for (var i2 = 0; i2 < 24; i2++) if (brett[i2] === 1) kandidaten.push(i2);
+  }
+  var bestI = kandidaten[0], bestW = -1e9;
+  for (var c = 0; c < kandidaten.length; c++){
+    var vor = brett.slice();
+    brett[kandidaten[c]] = 0;
+    var w = -stellungWert() + offeneLinien(1).chancen * 12;
+    brett = vor.slice();
+    if (w > bestW){ bestW = w; bestI = kandidaten[c]; }
+  }
+  muehlenSpieler++;
+  wegnehmen(bestI);
+  funkenSpritzen(P[bestI].x, P[bestI].y);
+  zeichne();
+  zeigeStand();
+  meld.textContent = 'Der Computer hat eine Mühle und nimmt dir einen Stein weg.';
+  setTimeout(function(){
+    spielPruefen();
+    if (!vorbei){ dran = 1; zugEnde(false); }
+  }, 650);
 }
 
 function moeglicheZuege(spieler){
@@ -556,11 +598,27 @@ function zeichne(){
       }
       // wegnehmbar
       if (nehmeWeg && dran === 1 && brett[i] === 2){
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 27, 0, Math.PI*2);
-        ctx.strokeStyle = 'rgba(255,60,60,.9)';
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        var istGeschuetzt = muehleBei(i, 2).length > 0;
+        var gibtFreie = false;
+        for (var z = 0; z < 24; z++){
+          if (brett[z] === 2 && muehleBei(z, 2).length === 0) gibtFreie = true;
+        }
+        if (istGeschuetzt && gibtFreie){
+          // geschuetzt: golden gestrichelt
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 27, 0, Math.PI*2);
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = 'rgba(255,215,60,.75)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 27, 0, Math.PI*2);
+          ctx.strokeStyle = 'rgba(255,60,60,.9)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
       }
     }
   }
@@ -621,6 +679,16 @@ function spielerKlick(i){
   // Stein wegnehmen nach einer Mühle
   if (nehmeWeg){
     if (brett[i] !== 2){ meld.textContent = 'Nimm einen schwarzen Stein weg.'; return; }
+    // geschuetzte Steine: in einer Muehle, solange andere frei sind
+    var frei = [], geschuetzt = [];
+    for (var q = 0; q < 24; q++){
+      if (brett[q] !== 2) continue;
+      if (muehleBei(q, 2).length > 0) geschuetzt.push(q); else frei.push(q);
+    }
+    if (geschuetzt.indexOf(i) >= 0 && frei.length > 0){
+      meld.textContent = 'Dieser Stein steht in einer Mühle – nimm einen anderen.';
+      return;
+    }
     wegnehmen(i);
     funkenSpritzen(P[i].x, P[i].y);
     muehlenSpieler++;
