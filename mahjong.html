@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bären-Mahjong – DJ Bär</title>
+<meta name="description" content="Bären-Mahjong bei DJ Bär: gleiche Steine paarweise abräumen, solange sie frei liegen.">
+<link rel="stylesheet" href="style.css">
+<style>
+  .mj{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:14px}
+  .leiste{display:flex;gap:14px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;
+          font-size:.72rem;flex-wrap:wrap;justify-content:center}
+  .leiste b{color:var(--cyan)}
+  .brettbox{position:relative;width:100%;max-width:660px}
+  .brettbox canvas{display:block;width:100%;border-radius:14px;
+         box-shadow:0 0 30px rgba(34,224,255,.28);touch-action:manipulation;cursor:pointer}
+  #meldung{color:var(--cyan);font-weight:bold;text-align:center;min-height:1.5em;max-width:560px}
+  .knoepfe{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .hinweis{color:var(--muted);font-size:.76rem;text-align:center;max-width:560px;line-height:1.5}
+  .namebox{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .mjliste{margin:14px auto 0;max-width:420px}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <span class="brand">DJ Bär &middot; Bar</span>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a class="active" href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+</header>
+
+<main>
+  <section>
+    <h2>Bären-Mahjong</h2>
+    <p class="lead">
+      Tipp zwei gleiche Steine an, um sie abzuräumen. Sie müssen aber frei liegen –
+      links oder rechts kein Nachbar und nichts darüber. Ziel ist, den ganzen Stapel zu leeren.
+    </p>
+
+    <div class="mj">
+      <div class="leiste">
+        <span>Steine <b id="rest">0</b></span>
+        <span>Punkte <b id="p">0</b></span>
+        <span>Zeit <b id="zeit">0:00</b></span>
+        <span>Bestwert <b id="best">0</b></span>
+      </div>
+
+      <div class="brettbox">
+        <canvas id="brett" width="660" height="480"></canvas>
+      </div>
+
+      <p id="meldung">Tipp auf einen freien Stein, dann auf seinen Partner.</p>
+      <div class="knoepfe">
+        <button class="btn" id="start">Neues Spiel</button>
+        <button class="btn ghost" id="tipp">Hinweis</button>
+        <button class="btn ghost" id="mischen">Mischen</button>
+      </div>
+      <p class="hinweis">
+        Frei liegende Steine sind hell, verdeckte dunkel. Ein Hinweis zeigt dir ein mögliches Paar.
+        Am Handy einfach antippen, am PC mit der Maus klicken.
+      </p>
+
+      <div class="namebox">
+        <input id="spielername" type="text" maxlength="16" placeholder="Dein Name für die Liste" autocomplete="off">
+        <button class="btn ghost" id="eintragen">Eintragen</button>
+      </div>
+
+      <div class="liste mjliste">
+        <table>
+          <thead><tr><th></th><th>Spieler</th><th>Punkte</th></tr></thead>
+          <tbody id="listeKorpus"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+  <p>&copy; 2026 DJ Bär &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
+</footer>
+
+<script>
+var c = document.getElementById('brett');
+var ctx = c.getContext('2d');
+var W = c.width, H = c.height;
+
+var KACHEL_W = 44, KACHEL_H = 54, LAGE_VERSATZ = 7;
+var SPALTEN = 12, REIHEN = 8;
+
+var restF = document.getElementById('rest'), pF = document.getElementById('p');
+var zeitF = document.getElementById('zeit'), bestF = document.getElementById('best');
+var meld = document.getElementById('meldung');
+
+var steine = [];       // { s, r, l, sym, weg, x, y, w, h }
+var gewaehlt = null;
+var punkte = 0, laeuft = false, vorbei = false;
+var sekunden = 0, uhr = null, ticker = null;
+
+var best = parseInt(localStorage.getItem('djbaer_mj_best') || '0', 10);
+bestF.textContent = best;
+
+// Symbole: Bambus, Kreise, Zeichen, Blueten, Jahreszeiten
+var SYMBOLE = [
+  { art:'kreis',  farbe:'#22e0ff', wert:'1' },
+  { art:'kreis',  farbe:'#22e0ff', wert:'2' },
+  { art:'kreis',  farbe:'#22e0ff', wert:'3' },
+  { art:'bambus', farbe:'#5cff8f', wert:'4' },
+  { art:'bambus', farbe:'#5cff8f', wert:'5' },
+  { art:'bambus', farbe:'#5cff8f', wert:'6' },
+  { art:'zeichen',farbe:'#ffd400', wert:'7' },
+  { art:'zeichen',farbe:'#ffd400', wert:'8' },
+  { art:'zeichen',farbe:'#ffd400', wert:'9' },
+  { art:'blume',  farbe:'#ff5c7a', wert:'P' },
+  { art:'blume',  farbe:'#ff5c7a', wert:'F' },
+  { art:'wind',   farbe:'#c96bff', wert:'W' },
+  { art:'wind',   farbe:'#c96bff', wert:'S' }
+];
+
+// ---------- Aufbau ----------
+function aufbauen(){
+  steine = [];
+  // Ein Muster mit drei Lagen: aussen 12x8, darueber kleiner, darueber klein
+  var lagen = [
+    { l:0, ab:0, bis:SPALTEN,   rAb:0, rBis:REIHEN },
+    { l:1, ab:2, bis:SPALTEN-2, rAb:1, rBis:REIHEN-1 },
+    { l:2, ab:4, bis:SPALTEN-4, rAb:2, rBis:REIHEN-2 }
+  ];
+  var liste = [];
+  for (var i = 0; i < lagen.length; i++){
+    var g = lagen[i];
+    for (var r = g.rAb; r < g.rBis; r++){
+      for (var s = g.ab; s < g.bis; s++){
+        liste.push({ s: s, r: r, l: g.l });
+      }
+    }
+  }
+  // gerade Anzahl erzwingen
+  if (liste.length % 2 !== 0) liste.pop();
+
+  // Symbole paarweise verteilen
+  var paare = liste.length / 2;
+  var folge = [];
+  for (var k = 0; k < paare; k++){
+    var sym = SYMBOLE[k % SYMBOLE.length];
+    folge.push(sym, sym);
+  }
+  // mischen
+  for (var m = folge.length - 1; m > 0; m--){
+    var n = Math.floor(Math.random() * (m + 1));
+    var t = folge[m]; folge[m] = folge[n]; folge[n] = t;
+  }
+
+  var randX = 30, randY = 26;
+  for (var p = 0; p < liste.length; p++){
+    var q = liste[p];
+    steine.push({
+      s: q.s, r: q.r, l: q.l,
+      sym: folge[p],
+      weg: false,
+      x: randX + q.s * (KACHEL_W + 2) + q.l * LAGE_VERSATZ,
+      y: randY + q.r * (KACHEL_H + 2) - q.l * LAGE_VERSATZ,
+      w: KACHEL_W, h: KACHEL_H
+    });
+  }
+  gewaehlt = null;
+  vorbei = false;
+  restF.textContent = steine.length;
+}
+
+// Stein an dieser Stelle?
+function steinBei(s, r, l){
+  for (var i = 0; i < steine.length; i++){
+    var q = steine[i];
+    if (!q.weg && q.s === s && q.r === r && q.l === l) return q;
+  }
+  return null;
+}
+
+// Frei liegt ein Stein, wenn links und rechts in derselben Lage nichts ist
+// und in den hoeheren Lagen nichts ueber oder auf ihm liegt.
+function istFrei(q){
+  if (q.weg) return false;
+  var links  = steinBei(q.s - 1, q.r, q.l);
+  var rechts = steinBei(q.s + 1, q.r, q.l);
+  if (links || rechts) return false;
+  // darueber in hoeherer Lage
+  for (var l = q.l + 1; l < 3; l++){
+    if (steinBei(q.s, q.r, l)) return false;
+    // eine Lage hoeher kann auch versetzt aufliegen
+    if (steinBei(q.s - 1, q.r, l) || steinBei(q.s + 1, q.r, l)) {
+      // nur blockieren, wenn wirklich ueberdeckt
+    }
+  }
+  return true;
+}
+
+// ---------- Zeichnen ----------
+function steinZeichnen(q, frei, markiert, alsTipp){
+  var x = q.x, y = q.y, w = q.w, h = q.h;
+  var rechts = 6, unten = 8;
+
+  // Koerperkante
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w + rechts, y + unten);
+  ctx.lineTo(x + rechts, y + h + unten);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+  ctx.fillStyle = frei ? '#1b2740' : '#101828';
+  ctx.fill();
+
+  // Vorderseite
+  var g = ctx.createLinearGradient(x, y, x, y + h);
+  if (alsTipp){
+    g.addColorStop(0, '#3a2a12');
+    g.addColorStop(1, '#241a08');
+  } else if (markiert){
+    g.addColorStop(0, '#1d4a6a');
+    g.addColorStop(1, '#103044');
+  } else if (frei){
+    g.addColorStop(0, '#f2f6fb');
+    g.addColorStop(0.5, '#e2eaf4');
+    g.addColorStop(1, '#c3cfdd');
+  } else {
+    g.addColorStop(0, '#5d6a7d');
+    g.addColorStop(1, '#3f4a5a');
+  }
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = alsTipp ? '#ffd400' : (markiert ? '#ff2fb0' : 'rgba(0,0,0,.45)');
+  ctx.lineWidth = alsTipp || markiert ? 3 : 1;
+  ctx.stroke();
+
+  // Symbol
+  ctx.save();
+  ctx.translate(x + w/2, y + h/2);
+  var s = q.sym;
+  var farbe = frei ? s.farbe : 'rgba(255,255,255,.28)';
+  ctx.strokeStyle = farbe;
+  ctx.fillStyle = farbe;
+  ctx.lineWidth = 2.2;
+
+  if (s.art === 'kreis'){
+    for (var i = 0; i < 3; i++){
+      ctx.beginPath();
+      ctx.arc(0, -12 + i*12, 6, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  } else if (s.art === 'bambus'){
+    for (var j = 0; j < 3; j++){
+      ctx.beginPath();
+      ctx.moveTo(-10 + j*10, -14);
+      ctx.lineTo(-10 + j*10, 14);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-13 + j*10, -4);
+      ctx.lineTo(-7 + j*10, -4);
+      ctx.moveTo(-13 + j*10, 4);
+      ctx.lineTo(-7 + j*10, 4);
+      ctx.stroke();
+    }
+  } else if (s.art === 'zeichen'){
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('萬', 0, -9);
+    ctx.fillText('條', 0, 8);
+  } else if (s.art === 'blume'){
+    for (var b = 0; b < 5; b++){
+      var a = b * Math.PI * 2 / 5;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a)*7, Math.sin(a)*7, 5, 5, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffd400';
+    ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI*2); ctx.fill();
+  } else {
+    // Wind: Pfeil
+    ctx.beginPath();
+    ctx.moveTo(-11, 0); ctx.lineTo(9, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(2, -7); ctx.lineTo(11, 0); ctx.lineTo(2, 7);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Wert unten
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = frei ? '#1b2740' : 'rgba(255,255,255,.35)';
+  ctx.fillText(s.wert, x + w/2, y + h - 9);
+}
+
+function zeichne(){
+  ctx.fillStyle = '#05070d';
+  ctx.fillRect(0, 0, W, H);
+
+  var hinweisStein = tippA && tippB ? [tippA, tippB] : [];
+
+  // von hinten nach vorne zeichnen, damit hoehere Lagen vorn liegen
+  var sortiert = steine.slice().sort(function(a,b){ return a.l - b.l || a.r - b.r || a.s - b.s; });
+  for (var i = 0; i < sortiert.length; i++){
+    var q = sortiert[i];
+    if (q.weg) continue;
+    var frei = istFrei(q);
+    var markiert = (gewaehlt === q);
+    var alsTipp = hinweisStein.indexOf(q) >= 0;
+    steinZeichnen(q, frei, markiert, alsTipp);
+  }
+}
+
+// ---------- Spielzug ----------
+function freiePaare(){
+  var freie = [];
+  for (var i = 0; i < steine.length; i++){
+    if (istFrei(steine[i])) freie.push(steine[i]);
+  }
+  var paare = [];
+  for (var a = 0; a < freie.length; a++){
+    for (var b = a + 1; b < freie.length; b++){
+      if (freie[a].sym === freie[b].sym) paare.push([freie[a], freie[b]]);
+    }
+  }
+  return paare;
+}
+
+var tippA = null, tippB = null;
+
+function klick(x, y){
+  if (!laeuft || vorbei) return;
+  // von vorn nach hinten suchen
+  var sortiert = steine.slice().sort(function(a,b){ return b.l - a.l || b.y - a.y || b.x - a.x; });
+  for (var i = 0; i < sortiert.length; i++){
+    var q = sortiert[i];
+    if (q.weg) continue;
+    var dx = x - q.x, dy = y - q.y;
+    if (dx >= 0 && dx <= q.w + 7 && dy >= 0 && dy <= q.h + 9){
+      waehlen(q);
+      return;
+    }
+  }
+}
+
+function waehlen(q){
+  if (!istFrei(q)){
+    meld.textContent = 'Dieser Stein ist verdeckt – er hat noch Nachbarn oder liegt unter einem anderen.';
+    return;
+  }
+  if (gewaehlt === q){ gewaehlt = null; zeichne(); return; }
+  if (!gewaehlt){ gewaehlt = q; meld.textContent = 'Jetzt den passenden Partner antippen.'; zeichne(); return; }
+
+  if (gewaehlt.sym === q.sym){
+    gewaehlt.weg = true;
+    q.weg = true;
+    gewaehlt = null;
+    punkte += 10;
+    pF.textContent = punkte;
+    tippA = null; tippB = null;
+    var uebrig = zaehlen();
+    restF.textContent = uebrig;
+    meld.textContent = 'Paar abgeräumt! Noch ' + uebrig + ' Steine.';
+    if (uebrig === 0){
+      vorbei = true; laeuft = false;
+      if (uhr){ clearInterval(uhr); uhr = null; }
+      if (punkte > best){
+        best = punkte;
+        localStorage.setItem('djbaer_mj_best', String(best));
+        bestF.textContent = best;
+      }
+      meld.textContent = 'Geschafft! Alle Steine weg in ' + zeitText(sekunden) + ' – ' + punkte + ' Punkte.';
+    }
+  } else {
+    meld.textContent = 'Die beiden passen nicht zusammen.';
+    gewaehlt = q;
+  }
+  zeichne();
+}
+
+function zaehlen(){
+  var n = 0;
+  for (var i = 0; i < steine.length; i++) if (!steine[i].weg) n++;
+  return n;
+}
+
+// ---------- Hinweis und Mischen ----------
+document.getElementById('tipp').addEventListener('click', function(){
+  var p = freiePaare();
+  if (!p.length){
+    meld.textContent = 'Kein Paar mehr frei – tipp auf Mischen.';
+    return;
+  }
+  var wahl = p[Math.floor(Math.random()*p.length)];
+  tippA = wahl[0]; tippB = wahl[1];
+  punkte = Math.max(0, punkte - 2);
+  pF.textContent = punkte;
+  meld.textContent = 'Hinweis: die beiden gelb umrandeten Steine passen zusammen.';
+  zeichne();
+});
+
+document.getElementById('mischen').addEventListener('click', function(){
+  if (!laeuft || vorbei) return;
+  var offene = [];
+  for (var i = 0; i < steine.length; i++) if (!steine[i].weg) offene.push(steine[i]);
+  var symbole = [];
+  for (var j = 0; j < offene.length; j++) symbole.push(offene[j].sym);
+  for (var m = symbole.length - 1; m > 0; m--){
+    var n = Math.floor(Math.random()*(m+1));
+    var t = symbole[m]; symbole[m] = symbole[n]; symbole[n] = t;
+  }
+  for (var k = 0; k < offene.length; k++) offene[k].sym = symbole[k];
+  gewaehlt = null; tippA = null; tippB = null;
+  punkte = Math.max(0, punkte - 20);
+  pF.textContent = punkte;
+  meld.textContent = 'Neu gemischt. (−20 Punkte)';
+  zeichne();
+});
+
+c.addEventListener('pointerdown', function(e){
+  var r = c.getBoundingClientRect();
+  var x = (e.clientX - r.left) * (W / r.width);
+  var y = (e.clientY - r.top) * (H / r.height);
+  klick(x, y);
+});
+
+// ---------- Start und Uhr ----------
+function zeitText(s){
+  var m = Math.floor(s/60), sek = s % 60;
+  return m + ':' + (sek < 10 ? '0' : '') + sek;
+}
+
+document.getElementById('start').addEventListener('click', function(){
+  aufbauen();
+  punkte = 0; sekunden = 0;
+  pF.textContent = 0; zeitF.textContent = '0:00';
+  laeuft = true; vorbei = false;
+  tippA = null; tippB = null;
+  meld.textContent = 'Los! Tipp auf einen freien Stein.';
+  if (uhr) clearInterval(uhr);
+  uhr = setInterval(function(){
+    if (!laeuft) return;
+    sekunden++;
+    zeitF.textContent = zeitText(sekunden);
+  }, 1000);
+  zeichne();
+});
+
+// ---------- Bestenliste ----------
+var MEDAILLEN = ['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49','',''];
+function listeLaden(){ try { return JSON.parse(localStorage.getItem('djbaer_mj_liste') || '[]'); } catch(e){ return []; } }
+function listeSpeichern(l){ try { localStorage.setItem('djbaer_mj_liste', JSON.stringify(l)); } catch(e){} }
+function listeZeichnen(){
+  var l = listeLaden(), t = document.getElementById('listeKorpus');
+  if (!l.length){ t.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--muted)">Noch niemand eingetragen.</td></tr>'; return; }
+  var h = '';
+  for (var i = 0; i < l.length; i++){
+    h += '<tr><td>' + (MEDAILLEN[i]||'') + '</td><td>' + l[i].name + '</td>' +
+         '<td style="text-align:right;font-weight:bold;color:var(--cyan)">' + l[i].punkte + '</td></tr>';
+  }
+  t.innerHTML = h;
+}
+function eintragen(){
+  var f = document.getElementById('spielername');
+  var n = (f && f.value ? f.value : '').trim();
+  if (!n){ meld.textContent = 'Schreib erst deinen Namen ins Feld.'; return; }
+  try { localStorage.setItem('djbaer_mj_name', n); } catch(e){}
+  var l = listeLaden();
+  l.push({ name: n, punkte: punkte });
+  l.sort(function(a,b){ return b.punkte - a.punkte; });
+  l = l.slice(0, 5);
+  listeSpeichern(l); listeZeichnen();
+  meld.textContent = n + ' steht jetzt mit ' + punkte + ' Punkten in der Liste.';
+}
+document.getElementById('eintragen').addEventListener('click', eintragen);
+document.getElementById('spielername').addEventListener('keydown', function(e){
+  if (e.key === 'Enter'){ e.preventDefault(); eintragen(); }
+});
+
+var nf = document.getElementById('spielername');
+try { nf.value = localStorage.getItem('djbaer_mj_name') || ''; } catch(e){}
+aufbauen();
+zeichne();
+listeZeichnen();
+</script>
+
+</body>
+</html>
