@@ -183,11 +183,23 @@ var SYMBOLE = [
 // ---------- Aufbau ----------
 function aufbauen(){
   steine = [];
-  // Ein Muster mit drei Lagen: aussen 12x8, darueber kleiner, darueber klein
+
+  // Zwei Lagen: eine grosse unten, eine kleinere oben
   var lagen = [
     { l:0, ab:0, bis:SPALTEN,   rAb:0, rBis:REIHEN },
     { l:1, ab:3, bis:SPALTEN-3, rAb:2, rBis:REIHEN-2 }
   ];
+
+  var liste = [];
+  for (var i = 0; i < lagen.length; i++){
+    var g = lagen[i];
+    for (var r = g.rAb; r < g.rBis; r++){
+      for (var s = g.ab; s < g.bis; s++){
+        liste.push({ s: s, r: r, l: g.l });
+      }
+    }
+  }
+
   // gerade Anzahl erzwingen
   if (liste.length % 2 !== 0) liste.pop();
 
@@ -196,26 +208,29 @@ function aufbauen(){
   var folge = [];
   for (var k = 0; k < paare; k++){
     var sym = SYMBOLE[k % SYMBOLE.length];
-    folge.push(sym, sym);
+    folge.push(sym);
+    folge.push(sym);
   }
   // mischen
   for (var m = folge.length - 1; m > 0; m--){
     var n = Math.floor(Math.random() * (m + 1));
-    var t = folge[m]; folge[m] = folge[n]; folge[n] = t;
+    var tmp = folge[m]; folge[m] = folge[n]; folge[n] = tmp;
   }
 
   var randX = 34, randY = 30;
-  for (var p = 0; p < liste.length; p++){
-    var q = liste[p];
+  for (var p2 = 0; p2 < liste.length; p2++){
+    var q = liste[p2];
     steine.push({
       s: q.s, r: q.r, l: q.l,
-      sym: folge[p],
+      sym: folge[p2],
+      symId: SYMBOLE.indexOf(folge[p2]),
       weg: false,
       x: randX + q.s * (KACHEL_W + 2) + q.l * LAGE_VERSATZ,
       y: randY + q.r * (KACHEL_H + 2) - q.l * LAGE_VERSATZ,
       w: KACHEL_W, h: KACHEL_H
     });
   }
+
   gewaehlt = null;
   vorbei = false;
   restF.textContent = steine.length;
@@ -376,7 +391,7 @@ function freiePaare(){
   var paare = [];
   for (var a = 0; a < freie.length; a++){
     for (var b = a + 1; b < freie.length; b++){
-      if (freie[a].sym === freie[b].sym) paare.push([freie[a], freie[b]]);
+      if (freie[a].symId === freie[b].symId) paare.push([freie[a], freie[b]]);
     }
   }
   return paare;
@@ -407,7 +422,7 @@ function waehlen(q){
   if (gewaehlt === q){ gewaehlt = null; zeichne(); return; }
   if (!gewaehlt){ gewaehlt = q; tonAuf(); meld.textContent = 'Jetzt den passenden Partner antippen.'; zeichne(); return; }
 
-  if (gewaehlt.sym === q.sym){
+  if (gewaehlt.symId === q.symId){
     gewaehlt.weg = true;
     q.weg = true;
     tonPaar();
