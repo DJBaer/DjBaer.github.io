@@ -61,6 +61,7 @@
         <button class="btn" id="start">Neues Spiel</button>
         <button class="btn ghost" id="tipp">Hinweis</button>
         <button class="btn ghost" id="mischen">Mischen</button>
+        <button class="btn ghost" id="ton">Ton an</button>
       </div>
       <p class="hinweis">
         Frei liegende Steine sind hell, verdeckte dunkel. Ein Hinweis zeigt dir ein mögliches Paar.
@@ -112,6 +113,42 @@ var gewaehlt = null;
 var punkte = 0, laeuft = false, vorbei = false;
 var sekunden = 0, uhr = null, ticker = null;
 
+// ---------- Klaenge ----------
+var tonAn = true;
+try { tonAn = localStorage.getItem('djbaer_mj_ton') !== 'aus'; } catch(e){}
+var AC = null;
+function ac(){
+  if (!AC){
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ AC = null; }
+  }
+  return AC;
+}
+function klack(freq, dauer, art, laut){
+  if (!tonAn) return;
+  var a = ac(); if (!a) return;
+  var o = a.createOscillator(), g = a.createGain();
+  o.type = art || 'triangle';
+  o.frequency.value = freq;
+  g.gain.value = laut || 0.12;
+  o.connect(g); g.connect(a.destination);
+  var jetzt = a.currentTime;
+  g.gain.setValueAtTime(g.gain.value, jetzt);
+  g.gain.exponentialRampToValueAtTime(0.001, jetzt + dauer);
+  o.start(jetzt); o.stop(jetzt + dauer);
+}
+function tonAuf(){ klack(520, 0.08, 'square', 0.09); }
+function tonPaar(){
+  klack(700, 0.09, 'triangle', 0.13);
+  setTimeout(function(){ klack(980, 0.13, 'triangle', 0.13); }, 80);
+}
+function tonFehler(){ klack(180, 0.16, 'sawtooth', 0.09); }
+function tonSieg(){
+  var ns = [660, 830, 990, 1320];
+  for (var i = 0; i < ns.length; i++){
+    (function(n, i){ setTimeout(function(){ klack(n, 0.22, 'triangle', 0.13); }, i*140); })(ns[i], i);
+  }
+}
+
 var best = parseInt(localStorage.getItem('djbaer_mj_best') || '0', 10);
 bestF.textContent = best;
 
@@ -149,18 +186,8 @@ function aufbauen(){
   // Ein Muster mit drei Lagen: aussen 12x8, darueber kleiner, darueber klein
   var lagen = [
     { l:0, ab:0, bis:SPALTEN,   rAb:0, rBis:REIHEN },
-    { l:1, ab:2, bis:SPALTEN-2, rAb:1, rBis:REIHEN-1 },
-    { l:2, ab:4, bis:SPALTEN-4, rAb:2, rBis:REIHEN-2 }
+    { l:1, ab:3, bis:SPALTEN-3, rAb:2, rBis:REIHEN-2 }
   ];
-  var liste = [];
-  for (var i = 0; i < lagen.length; i++){
-    var g = lagen[i];
-    for (var r = g.rAb; r < g.rBis; r++){
-      for (var s = g.ab; s < g.bis; s++){
-        liste.push({ s: s, r: r, l: g.l });
-      }
-    }
-  }
   // gerade Anzahl erzwingen
   if (liste.length % 2 !== 0) liste.pop();
 
@@ -207,16 +234,13 @@ function steinBei(s, r, l){
 // und in den hoeheren Lagen nichts ueber oder auf ihm liegt.
 function istFrei(q){
   if (q.weg) return false;
+  // Frei, wenn auf mindestens einer Seite kein Nachbar liegt
   var links  = steinBei(q.s - 1, q.r, q.l);
   var rechts = steinBei(q.s + 1, q.r, q.l);
-  if (links || rechts) return false;
-  // darueber in hoeherer Lage
+  if (links && rechts) return false;
+  // Und wenn nichts direkt darueber liegt
   for (var l = q.l + 1; l < 3; l++){
     if (steinBei(q.s, q.r, l)) return false;
-    // eine Lage hoeher kann auch versetzt aufliegen
-    if (steinBei(q.s - 1, q.r, l) || steinBei(q.s + 1, q.r, l)) {
-      // nur blockieren, wenn wirklich ueberdeckt
-    }
   }
   return true;
 }
@@ -381,11 +405,12 @@ function waehlen(q){
     return;
   }
   if (gewaehlt === q){ gewaehlt = null; zeichne(); return; }
-  if (!gewaehlt){ gewaehlt = q; meld.textContent = 'Jetzt den passenden Partner antippen.'; zeichne(); return; }
+  if (!gewaehlt){ gewaehlt = q; tonAuf(); meld.textContent = 'Jetzt den passenden Partner antippen.'; zeichne(); return; }
 
   if (gewaehlt.sym === q.sym){
     gewaehlt.weg = true;
     q.weg = true;
+    tonPaar();
     gewaehlt = null;
     punkte += 10;
     pF.textContent = punkte;
@@ -401,9 +426,11 @@ function waehlen(q){
         localStorage.setItem('djbaer_mj_best', String(best));
         bestF.textContent = best;
       }
+      tonSieg();
       meld.textContent = 'Geschafft! Alle Steine weg in ' + zeitText(sekunden) + ' – ' + punkte + ' Punkte.';
     }
   } else {
+    tonFehler();
     meld.textContent = 'Die beiden passen nicht zusammen.';
     gewaehlt = q;
   }
@@ -448,6 +475,14 @@ document.getElementById('mischen').addEventListener('click', function(){
   meld.textContent = 'Neu gemischt. (−20 Punkte)';
   zeichne();
 });
+
+document.getElementById('ton').addEventListener('click', function(){
+  tonAn = !tonAn;
+  try { localStorage.setItem('djbaer_mj_ton', tonAn ? 'an' : 'aus'); } catch(e){}
+  this.textContent = tonAn ? 'Ton an' : 'Ton aus';
+  if (tonAn) tonAuf();
+});
+if (!tonAn){ document.getElementById('ton').textContent = 'Ton aus'; }
 
 c.addEventListener('pointerdown', function(e){
   var r = c.getBoundingClientRect();
