@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bären-Mühle – DJ Bär</title>
+<meta name="description" content="Bären-Mühle bei DJ Bär: Steine setzen, Mühlen bilden und dem Computer Steine wegnehmen.">
+<link rel="stylesheet" href="style.css">
+<style>
+  .mh{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:14px}
+  .leiste{display:flex;gap:16px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;
+          font-size:.72rem;flex-wrap:wrap;justify-content:center}
+  .leiste b{color:var(--cyan)}
+  .brettbox{position:relative;width:100%;max-width:900px}
+  .brettbox canvas{display:block;width:100%;border-radius:16px;
+         box-shadow:0 0 34px rgba(34,224,255,.3);touch-action:none;cursor:pointer}
+  #meldung{color:var(--cyan);font-weight:bold;text-align:center;min-height:1.5em;max-width:560px;font-size:1rem}
+  .knoepfe{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .schwer{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;
+          font-size:.78rem;color:var(--muted)}
+  .hinweis{color:var(--muted);font-size:.76rem;text-align:center;max-width:560px;line-height:1.5}
+  .namebox{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .mhliste{margin:14px auto 0;max-width:420px}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <span class="brand">DJ Bär &middot; Bar</span>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a class="active" href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+</header>
+
+<main>
+  <section>
+    <h2>Bären-Mühle</h2>
+    <p class="lead">
+      Erst neun Steine setzen, dann ziehen. Drei eigene Steine in einer Linie sind eine Mühle –
+      dann darfst du dem Computer einen Stein wegnehmen. Wer nur noch zwei Steine hat oder
+      nicht mehr ziehen kann, verliert.
+    </p>
+
+    <div class="mh">
+      <div class="leiste">
+        <span>Phase <b id="phase">Setzen</b></span>
+        <span>Deine Steine <b id="meine">9</b></span>
+        <span>Seine Steine <b id="seine">9</b></span>
+        <span>Mühlen <b id="muehlen">0</b></span>
+        <span>Bestwert <b id="best">0</b></span>
+      </div>
+
+      <div class="brettbox">
+        <canvas id="brett" width="900" height="900"></canvas>
+      </div>
+
+      <p id="meldung">Tipp auf Start – dann setzt du den ersten Stein.</p>
+      <div class="knoepfe">
+        <button class="btn" id="start">Neues Spiel</button>
+        <button class="btn ghost" id="zurueck">Zug zurück</button>
+      </div>
+      <div class="schwer">
+        <span>Schwierigkeit:</span>
+        <button class="btn ghost" id="st1">Leicht</button>
+        <button class="btn ghost" id="st2">Mittel</button>
+        <button class="btn ghost" id="st3">Schwer</button>
+      </div>
+      <p class="hinweis">
+        Tipp auf einen freien Punkt, um zu setzen. In der Zugphase erst den eigenen Stein antippen,
+        dann den Zielpunkt. Bildet sich eine Mühle, tippst du einen gegnerischen Stein an, den du
+        wegnimmst.
+      </p>
+
+      <div class="namebox">
+        <input id="spielername" type="text" maxlength="16" placeholder="Dein Name für die Liste" autocomplete="off">
+        <button class="btn ghost" id="eintragen">Eintragen</button>
+      </div>
+
+      <div class="liste mhliste">
+        <table>
+          <thead><tr><th></th><th>Spieler</th><th>Siege</th></tr></thead>
+          <tbody id="listeKorpus"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+  <p>&copy; 2026 DJ Bär &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
+</footer>
+
+<script>
+var c = document.getElementById('brett');
+var ctx = c.getContext('2d');
+var W = c.width, H = c.height;
+
+var phaseF = document.getElementById('phase'), meineF = document.getElementById('meine');
+var seineF = document.getElementById('seine'), muehlenF = document.getElementById('muehlen');
+var bestF = document.getElementById('best'), meld = document.getElementById('meldung');
+
+// ---- Das Mühlebrett: drei Quadrate mit 24 Punkten ----
+// Punktindex 0..23, im Uhrzeigersinn aussen nach innen
+var P = [];      // {x, y, ring, pos}
+function punkteBauen(){
+  var mitten = [W/2, 450];
+  var groessen = [440, 304, 170];
+  var i = 0;
+  for (var r = 0; r < 3; r++){
+    var g = groessen[r];
+    var links = mitten[0] - g/2, rechts = mitten[0] + g/2;
+    var oben = mitten[1] - g/2, unten = mitten[1] + g/2;
+    // acht Punkte je Ring
+    var ecken = [
+      [links, oben], [mitten[0], oben], [rechts, oben],
+      [rechts, mitten[1]],
+      [rechts, unten], [mitten[0], unten], [links, unten],
+      [links, mitten[1]]
+    ];
+    for (var e = 0; e < 8; e++){
+      P.push({ x: ecken[e][0], y: ecken[e][1], ring: r, pos: e });
+    }
+  }
+}
+
+// Verbindungen: innerhalb eines Ringes und die Speichen
+var KANTEN = [];
+function kantenBauen(){
+  KANTEN = [];
+  for (var r = 0; r < 3; r++){
+    var basis = r * 8;
+    for (var e = 0; e < 8; e++){
+      KANTEN.push([basis + e, basis + (e + 1) % 8]);
+    }
+  }
+  // Speichen: die Mittelpunkte der Ringe verbinden (pos 1, 3, 5, 7)
+  var speichen = [1, 3, 5, 7];
+  for (var i = 0; i < speichen.length; i++){
+    var p = speichen[i];
+    KANTEN.push([0*8 + p, 1*8 + p]);
+    KANTEN.push([1*8 + p, 2*8 + p]);
+  }
+}
+
+// Mühlen: alle 16 Dreierlinien
+var MUEHLEN = [];
+function muehlenBauen(){
+  MUEHLEN = [];
+  for (var r = 0; r < 3; r++){
+    var b = r * 8;
+    // die vier Seiten je Ring (3 Steine pro Seite)
+    MUEHLEN.push([b+0, b+1, b+2]);
+    MUEHLEN.push([b+2, b+3, b+4]);
+    MUEHLEN.push([b+4, b+5, b+6]);
+    MUEHLEN.push([b+6, b+7, b+0]);
+  }
+  // die vier Speichenlinien
+  var speichen = [1, 3, 5, 7];
+  for (var i = 0; i < speichen.length; i++){
+    var p = speichen[i];
+    MUEHLEN.push([0*8+p, 1*8+p, 2*8+p]);
+  }
+}
+
+punkteBauen();
+kantenBauen();
+muehlenBauen();
+
+// ---- Spielzustand ----
+// 0 leer, 1 Spieler (weiss), 2 Computer (schwarz)
+var brett = [];
+var phase = 'setzen';          // setzen | ziehen
+var zuSetzen = { 1: 9, 2: 9 };
+var amBrett = { 1: 0, 2: 0 };
+var dran = 1;                  // 1 Spieler, 2 Computer
+var gewaehlt = null;           // eigener Stein in der Zugphase
+var nehmeWeg = false;          // Mühle geschlossen, Gegnerstein wegnehmen
+var laeuft = false, vorbei = false;
+var muehlenSpieler = 0;
+var siege = 0;
+var best = parseInt(localStorage.getItem('djbaer_mh_best') || '0', 10);
+var stufe = parseInt(localStorage.getItem('djbaer_mh_stufe') || '2', 10);
+var verlauf = [];
+var funken = [];
+var ticker = null;
+var letzteMuehle = null;
+
+bestF.textContent = best;
+
+function brettLeeren(){
+  brett = [];
+  for (var i = 0; i < 24; i++) brett.push(0);
+}
+
+function zeigeStand(){
+  var meine = zuSetzen[1] + amBrett[1];
+  var seine = zuSetzen[2] + amBrett[2];
+  meineF.textContent = meine;
+  seineF.textContent = seine;
+  phaseF.textContent = (phase === 'setzen' ? 'Setzen' : 'Ziehen');
+  muehlenF.textContent = muehlenSpieler;
+}
+
+// ---- Mühlen finden ----
+function muehleBei(i, spieler){
+  var treffer = [];
+  for (var m = 0; m < MUEHLEN.length; m++){
+    var linie = MUEHLEN[m];
+    var drin = false;
+    for (var k = 0; k < 3; k++) if (linie[k] === i) drin = true;
+    if (!drin) continue;
+    var alle = true;
+    for (var k2 = 0; k2 < 3; k2++) if (brett[linie[k2]] !== spieler) alle = false;
+    if (alle) treffer.push(linie);
+  }
+  return treffer;
+}
+
+function kannZiehen(spieler){
+  // alle Punkte des Spielers durchgehen und Nachbarn prüfen
+  for (var i = 0; i < 24; i++){
+    if (brett[i] !== spieler) continue;
+    var nb = nachbarn(i);
+    for (var k = 0; k < nb.length; k++){
+      if (brett[nb[k]] === 0) return true;
+    }
+  }
+  return false;
+}
+
+function nachbarn(i){
+  var nb = [];
+  for (var k = 0; k < KANTEN.length; k++){
+    if (KANTEN[k][0] === i) nb.push(KANTEN[k][1]);
+    if (KANTEN[k][1] === i) nb.push(KANTEN[k][0]);
+  }
+  return nb;
+}
+
+// ---- Setzen ----
+function setzen(i, spieler){
+  if (brett[i] !== 0) return false;
+  brett[i] = spieler;
+  zuSetzen[spieler]--;
+  amBrett[spieler]++;
+  verlauf.push({ art: 'setzen', i: i, spieler: spieler });
+  return true;
+}
+
+function ziehen(von, nach, spieler){
+  if (brett[von] !== spieler || brett[nach] !== 0) return false;
+  var nb = nachbarn(von);
+  if (nb.indexOf(nach) < 0) return false;
+  brett[von] = 0; brett[nach] = spieler;
+  verlauf.push({ art: 'ziehen', von: von, nach: nach, spieler: spieler });
+  return true;
+}
+
+function wegnehmen(i){
+  if (brett[i] === 0 || brett[i] === 1) return false;
+  brett[i] = 0;
+  amBrett[2]--;
+  verlauf.push({ art: 'weg', i: i, spieler: 2 });
+  return true;
+}
+
+function zugEnde(muehleGeschlossen){
+  if (muehleGeschlossen){
+    nehmeWeg = true;
+    zeigeStand();
+    zeichne();
+    if (dran === 1) meld.textContent = 'Mühle! Tipp einen schwarzen Stein an, den du wegnimmst.';
+    return;
+  }
+  // Phasenwechsel
+  if (zuSetzen[1] === 0 && zuSetzen[2] === 0) phase = 'ziehen';
+  dran = (dran === 1 ? 2 : 1);
+  gewaehlt = null;
+  zeigeStand();
+  zeichne();
+  if (dran === 2) computerDenken();
+  else meld.textContent = (phase === 'setzen' ? 'Du bist dran – Stein setzen.' : 'Du bist dran – Stein ziehen.');
+}
+
+// ---- Computer ----
+function computerDenken(){
+  if (vorbei || !laeuft || dran !== 2 || nehmeWeg) return;
+  setTimeout(function(){
+    if (vorbei || !laeuft || dran !== 2) return;
+
+    // 1. Kann ich eine Mühle schließen?
+    var zuege = moeglicheZuege(2);
+    if (!zuege.length){ spielPruefen(); return; }
+
+    if (stufe >= 2){
+      for (var m = 0; m < zuege.length; m++){
+        var z = zuege[m];
+        var vorher = brett.slice();
+        if (z.art === 'setzen') brett[z.i] = 2;
+        else { brett[z.von] = 0; brett[z.nach] = 2; }
+        var muehl = muehleBei(z.art === 'setzen' ? z.i : z.nach, 2).length > 0;
+        brett = vorher.slice();
+        if (muehl){ z.muehleSchliessen = true; }
+      }
+    }
+
+    // 2. Mühle des Spielers blockieren (ab Stufe 2)
+    if (stufe >= 2){
+      for (var q = 0; q < zuege.length; q++){
+        var zq = zuege[q];
+        var v2 = brett.slice();
+        if (zq.art === 'setzen') brett[zq.i] = 1;
+        else { brett[zq.von] = 0; brett[zq.nach] = 1; }
+        var blockt = muehleBei(zq.art === 'setzen' ? zq.i : zq.nach, 1).length > 0;
+        brett = v2.slice();
+        if (blockt) zq.blockt = true;
+      }
+    }
+
+    var wahl;
+    if (stufe === 1){
+      wahl = zuege[Math.floor(Math.random()*zuege.length)];
+    } else {
+      zuege.sort(function(a,b){
+        return (b.muehleSchliessen?2:0) + (b.blockt?1:0) - ((a.muehleSchliessen?2:0) + (a.blockt?1:0));
+      });
+      wahl = zuege[0];
+    }
+
+    var muehl = false;
+    if (wahl.art === 'setzen'){
+      setzen(wahl.i, 2);
+      muehl = muehleBei(wahl.i, 2).length > 0;
+      brett[wahl.i] = 2;
+    } else {
+      ziehen(wahl.von, wahl.nach, 2);
+      brett[wahl.nach] = 2;
+      muehl = muehleBei(wahl.nach, 2).length > 0;
+    }
+    zeichne();
+
+    if (muehl){
+      // Gegnerstein wegnehmen
+      var kandidaten = [];
+      for (var i = 0; i < 24; i++){
+        if (brett[i] === 1 && muehleBei(i, 1).length === 0) kandidaten.push(i);
+      }
+      if (!kandidaten.length){
+        for (var i2 = 0; i2 < 24; i2++) if (brett[i2] === 1) kandidaten.push(i2);
+      }
+      var ziel = kandidaten[Math.floor(Math.random()*kandidaten.length)];
+      muehlenSpieler++;
+      wegnehmen(ziel);
+      funkenSpritzen(P[ziel].x, P[ziel].y);
+      meld.textContent = 'Der Computer hat eine Mühle und nimmt dir einen Stein weg.';
+      zeichne();
+      zeigeStand();
+      setTimeout(function(){ spielPruefen(); if (!vorbei){ dran = 1; zugEnde(false); } }, 700);
+      return;
+    }
+
+    spielPruefen();
+    if (!vorbei) zugEnde(false);
+  }, stufe === 3 ? 420 : 320);
+}
+
+function moeglicheZuege(spieler){
+  var liste = [];
+  if (phase === 'setzen' && zuSetzen[spieler] > 0){
+    for (var i = 0; i < 24; i++) if (brett[i] === 0) liste.push({ art: 'setzen', i: i });
+    return liste;
+  }
+  for (var j = 0; j < 24; j++){
+    if (brett[j] !== spieler) continue;
+    var nb = nachbarn(j);
+    for (var k = 0; k < nb.length; k++){
+      if (brett[nb[k]] === 0) liste.push({ art: 'ziehen', von: j, nach: nb[k] });
+    }
+  }
+  return liste;
+}
+
+// ---- Ende prüfen ----
+function spielPruefen(){
+  var s1 = zuSetzen[1] + amBrett[1];
+  var s2 = zuSetzen[2] + amBrett[2];
+  if (phase === 'ziehen'){
+    if (s1 < 3){ beenden(false, 'Du hast nur noch zwei Steine.'); return true; }
+    if (s2 < 3){ beenden(true, 'Der Computer hat nur noch zwei Steine.'); return true; }
+    if (dran === 1 && !kannZiehen(1)){ beenden(false, 'Du kannst nicht mehr ziehen.'); return true; }
+    if (dran === 2 && !kannZiehen(2)){ beenden(true, 'Der Computer kann nicht mehr ziehen.'); return true; }
+  }
+  return false;
+}
+
+function beenden(spielerGewinnt, grund){
+  vorbei = true; laeuft = false;
+  if (spielerGewinnt){
+    siege++;
+    if (siege > best){
+      best = siege;
+      localStorage.setItem('djbaer_mh_best', String(best));
+      bestF.textContent = best;
+    }
+    meld.textContent = 'Gewonnen! ' + grund + ' Schreib deinen Namen ein.';
+  } else {
+    meld.textContent = 'Verloren – ' + grund + ' Nochmal?';
+  }
+  zeichne();
+}
+
+// ---- Zeichnen ----
+function funkenSpritzen(x, y){
+  for (var i = 0; i < 16; i++){
+    var a = Math.random() * Math.PI * 2;
+    var v = 1.4 + Math.random() * 3;
+    funken.push({ x: x, y: y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, leben: 1 });
+  }
+}
+
+function zeichne(){
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0a1224');
+  g.addColorStop(1, '#060b16');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // Brettfläche in Blau
+  var bg = ctx.createLinearGradient(0, 20, 0, H - 20);
+  bg.addColorStop(0, '#8a5a2b');
+  bg.addColorStop(0.45, '#6f451d');
+  bg.addColorStop(0.85, '#573414');
+  bg.addColorStop(1, '#3d230c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(18, 18, W - 36, H - 36);
+
+  // Holzmaserung
+  ctx.save();
+  ctx.beginPath(); ctx.rect(18, 18, W - 36, H - 36); ctx.clip();
+  ctx.strokeStyle = 'rgba(255,220,170,.06)';
+  ctx.lineWidth = 2;
+  for (var hy = 24; hy < H - 18; hy += 9){
+    ctx.beginPath();
+    ctx.moveTo(18, hy);
+    ctx.bezierCurveTo(W*0.35, hy + 4, W*0.65, hy - 4, W - 18, hy + 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(40,20,5,.16)';
+  for (var hy2 = 28; hy2 < H - 18; hy2 += 23){
+    ctx.beginPath();
+    ctx.moveTo(18, hy2);
+    ctx.bezierCurveTo(W*0.4, hy2 - 5, W*0.6, hy2 + 5, W - 18, hy2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Glanz oben
+  var gl = ctx.createLinearGradient(0, 18, 0, 120);
+  gl.addColorStop(0, 'rgba(255,255,255,.14)');
+  gl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(18, 18, W - 36, 110);
+
+  // Linien der Quadrate
+  ctx.strokeStyle = 'rgba(255,240,215,.9)';
+  ctx.lineWidth = 7;
+  var mitten = [W/2, 450];
+  for (var r = 0; r < 3; r++){
+    var gr = [440, 304, 170][r];
+    ctx.strokeRect(mitten[0] - gr/2, mitten[1] - gr/2, gr, gr);
+  }
+  // Speichen
+  ctx.lineWidth = 7;
+  var speichen = [1, 3, 5, 7];
+  for (var s = 0; s < speichen.length; s++){
+    var a = P[speichen[s]];
+    var b = P[16 + speichen[s]];
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  // Punkte
+  for (var i = 0; i < 24; i++){
+    var p = P[i];
+    // Sockel
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 30, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fill();
+
+    if (brett[i] === 0){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,255,255,.35)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Auswahlhilfe
+      if (laeuft && !vorbei && dran === 1 && !nehmeWeg && phase === 'setzen'){
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
+        ctx.strokeStyle = 'rgba(255,215,60,.35)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else {
+      var istWeiss = brett[i] === 1;
+      var sg = ctx.createRadialGradient(p.x - 7, p.y - 8, 2, p.x, p.y, 27);
+      if (istWeiss){
+        sg.addColorStop(0, '#ffffff');
+        sg.addColorStop(0.6, '#f0f2f5');
+        sg.addColorStop(1, '#b9c2ce');
+      } else {
+        sg.addColorStop(0, '#6c7684');
+        sg.addColorStop(0.5, '#2b323c');
+        sg.addColorStop(1, '#0b0e13');
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 27, 0, Math.PI*2);
+      ctx.fillStyle = sg;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Glanz
+      ctx.beginPath();
+      ctx.arc(p.x - 7, p.y - 8, 6.5, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.fill();
+
+      // ausgewählt
+      if (gewaehlt === i){
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 34, 0, Math.PI*2);
+        ctx.strokeStyle = '#ffd400';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      }
+      // wegnehmbar
+      if (nehmeWeg && dran === 1 && brett[i] === 2){
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 34, 0, Math.PI*2);
+        ctx.strokeStyle = 'rgba(255,60,60,.9)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Mühlen-Linien aufleuchten lassen
+  if (letzteMuehle){
+    letzteMuehle.leben -= 0.012;
+    if (letzteMuehle.leben <= 0) letzteMuehle = null;
+    else {
+      ctx.save();
+      ctx.globalAlpha = letzteMuehle.leben;
+      var linie = MUEHLEN[letzteMuehle.m];
+      ctx.strokeStyle = 'rgba(255,215,60,.95)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(P[linie[0]].x, P[linie[0]].y);
+      ctx.lineTo(P[linie[2]].x, P[linie[2]].y);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Funken
+  for (var f = funken.length - 1; f >= 0; f--){
+    var ff = funken[f];
+    ff.x += ff.vx; ff.y += ff.vy; ff.leben -= 0.03;
+    if (ff.leben <= 0){ funken.splice(f, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(ff.x, ff.y, 2.6 * ff.leben, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,215,90,' + Math.max(0, ff.leben).toFixed(2) + ')';
+    ctx.fill();
+  }
+
+  // Rand
+  ctx.strokeStyle = 'rgba(255,225,180,.75)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(18, 18, W - 36, H - 36);
+}
+
+// ---- Spielerzug ----
+function punktAusEreignis(e){
+  var r = c.getBoundingClientRect();
+  var x = (e.clientX - r.left) * (W / r.width);
+  var y = (e.clientY - r.top) * (H / r.height);
+  var bestI = -1, bestD = 1e9;
+  for (var i = 0; i < 24; i++){
+    var dx = x - P[i].x, dy = y - P[i].y;
+    var d = dx*dx + dy*dy;
+    if (d < bestD){ bestD = d; bestI = i; }
+  }
+  if (bestD > 56*56) return -1;
+  return bestI;
+}
+
+function spielerKlick(i){
+  if (!laeuft || vorbei || dran !== 1 || i < 0) return;
+
+  // Stein wegnehmen nach einer Mühle
+  if (nehmeWeg){
+    if (brett[i] !== 2){ meld.textContent = 'Nimm einen schwarzen Stein weg.'; return; }
+    wegnehmen(i);
+    funkenSpritzen(P[i].x, P[i].y);
+    muehlenSpieler++;
+    nehmeWeg = false;
+    zeigeStand();
+    zeichne();
+    meld.textContent = 'Stein weggenommen.';
+    zugEnde(false);
+    return;
+  }
+
+  if (phase === 'setzen'){
+    if (brett[i] !== 0){ meld.textContent = 'Da steht schon ein Stein.'; return; }
+    setzen(i, 1);
+    var muehl = muehleBei(i, 1).length > 0;
+    if (muehl){
+      letzteMuehle = { m: MUEHLEN.indexOf(muehleBei(i, 1)[0]), leben: 1 };
+      funkenSpritzen(P[i].x, P[i].y);
+      meld.textContent = 'Mühle!';
+      siegPruefenWegnehmen();
+      return;
+    }
+    zeigeStand();
+    zeichne();
+    zugEnde(false);
+    return;
+  }
+
+  // Zugphase
+  if (gewaehlt === null){
+    if (brett[i] !== 1){ meld.textContent = 'Tipp einen deiner weißen Steine an.'; return; }
+    gewaehlt = i;
+    meld.textContent = 'Jetzt den Zielpunkt antippen.';
+    zeichne();
+    return;
+  }
+  if (gewaehlt === i){ gewaehlt = null; zeichne(); return; }
+
+  if (brett[i] === 1){ gewaehlt = i; zeichne(); return; }
+  if (brett[i] !== 0){ meld.textContent = 'Dahin kannst du nicht ziehen.'; return; }
+  if (ziehen(gewaehlt, i, 1)){
+    var ziel = i;
+    gewaehlt = null;
+    var m2 = muehleBei(ziel, 1);
+    if (m2.length){
+      letzteMuehle = { m: MUEHLEN.indexOf(m2[0]), leben: 1 };
+      funkenSpritzen(P[ziel].x, P[ziel].y);
+      meld.textContent = 'Mühle!';
+      zeigeStand();
+      zeichne();
+      siegPruefenWegnehmen();
+      return;
+    }
+    zeigeStand();
+    zeichne();
+    zugEnde(false);
+  } else {
+    meld.textContent = 'Nur auf einen Nachbarpunkt ziehen.';
+  }
+}
+
+function siegPruefenWegnehmen(){
+  // gibt es ueberhaupt schwarze Steine zum Wegnehmen?
+  var gibt = false;
+  for (var i = 0; i < 24; i++) if (brett[i] === 2) gibt = true;
+  if (!gibt){ zeigeStand(); zeichne(); zugEnde(false); return; }
+  nehmeWeg = true;
+  zeigeStand();
+  zeichne();
+  if (dran === 1) meld.textContent = 'Mühle! Tipp einen schwarzen Stein an, den du wegnimmst.';
+}
+
+c.addEventListener('pointerdown', function(e){
+  var i = punktAusEreignis(e);
+  spielerKlick(i);
+});
+
+// ---- Zug zurück ----
+document.getElementById('zurueck').addEventListener('click', function(){
+  if (vorbei) return;
+  var genommen = 0;
+  while (verlauf.length && genommen < 3){
+    var l = verlauf.pop();
+    if (l.art === 'setzen'){ brett[l.i] = 0; zuSetzen[l.spieler]++; amBrett[l.spieler]--; }
+    else if (l.art === 'ziehen'){ brett[l.nach] = 0; brett[l.von] = l.spieler; }
+    else { brett[l.i] = 2; amBrett[2]++; }
+    genommen++;
+    if (l.spieler === 1) break;   // bis zum eigenen Zug zurueck
+  }
+  gewaehlt = null; nehmeWeg = false; dran = 1;
+  if (zuSetzen[1] > 0 || zuSetzen[2] > 0) phase = 'setzen';
+  zeigeStand(); zeichne();
+  meld.textContent = 'Zug zurückgenommen. Du bist dran.';
+});
+
+// ---- Start und Stufen ----
+function neuesSpiel(){
+  brettLeeren();
+  phase = 'setzen';
+  zuSetzen = { 1: 9, 2: 9 };
+  amBrett = { 1: 0, 2: 0 };
+  dran = 1; gewaehlt = null; nehmeWeg = false;
+  laeuft = true; vorbei = false; verlauf = []; funken = []; letzteMuehle = null;
+  muehlenSpieler = 0;
+  zeigeStand(); zeichne();
+  meld.textContent = 'Du bist dran – setz deinen ersten Stein.';
+}
+
+document.getElementById('start').addEventListener('click', neuesSpiel);
+
+function stufeSetzen(n){
+  stufe = n;
+  try { localStorage.setItem('djbaer_mh_stufe', String(n)); } catch(e){}
+  meld.textContent = 'Schwierigkeit: ' + ['Leicht','Mittel','Schwer'][n-1];
+  zeichne();
+}
+document.getElementById('st1').addEventListener('click', function(){ stufeSetzen(1); });
+document.getElementById('st2').addEventListener('click', function(){ stufeSetzen(2); });
+document.getElementById('st3').addEventListener('click', function(){ stufeSetzen(3); });
+
+// ---- Bestenliste ----
+var MEDAILLEN = ['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49','',''];
+function listeLaden(){ try { return JSON.parse(localStorage.getItem('djbaer_mh_liste') || '[]'); } catch(e){ return []; } }
+function listeSpeichern(l){ try { localStorage.setItem('djbaer_mh_liste', JSON.stringify(l)); } catch(e){} }
+function listeZeichnen(){
+  var l = listeLaden(), t = document.getElementById('listeKorpus');
+  if (!l.length){ t.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--muted)">Noch niemand eingetragen.</td></tr>'; return; }
+  var h = '';
+  for (var i = 0; i < l.length; i++){
+    h += '<tr><td>' + (MEDAILLEN[i]||'') + '</td><td>' + l[i].name + '</td>' +
+         '<td style="text-align:right;font-weight:bold;color:var(--cyan)">' + l[i].punkte + '</td></tr>';
+  }
+  t.innerHTML = h;
+}
+function eintragen(){
+  var f = document.getElementById('spielername');
+  var n = (f && f.value ? f.value : '').trim();
+  if (!n){ meld.textContent = 'Schreib erst deinen Namen ins Feld.'; return; }
+  try { localStorage.setItem('djbaer_mh_name', n); } catch(e){}
+  var l = listeLaden();
+  l.push({ name: n, punkte: siege });
+  l.sort(function(a,b){ return b.punkte - a.punkte; });
+  l = l.slice(0, 5);
+  listeSpeichern(l); listeZeichnen();
+  meld.textContent = n + ' steht jetzt mit ' + siege + ' Siegen in der Liste.';
+}
+document.getElementById('eintragen').addEventListener('click', eintragen);
+document.getElementById('spielername').addEventListener('keydown', function(e){
+  if (e.key === 'Enter'){ e.preventDefault(); eintragen(); }
+});
+
+var nf = document.getElementById('spielername');
+try { nf.value = localStorage.getItem('djbaer_mh_name') || ''; } catch(e){}
+brettLeeren();
+zeigeStand();
+zeichne();
+listeZeichnen();
+</script>
+
+</body>
+</html>
