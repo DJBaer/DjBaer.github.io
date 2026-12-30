@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bärenbillard – DJ Bär</title>
+<meta name="description" content="Bärenbillard bei DJ Bär: weiße Kugel ziehen, Kugeln anstoßen und in die Taschen versenken.">
+<link rel="stylesheet" href="style.css">
+<style>
+  .bil{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:14px}
+  .leiste{display:flex;gap:14px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;
+          font-size:.72rem;flex-wrap:wrap;justify-content:center}
+  .leiste b{color:var(--cyan)}
+  .tischbox{position:relative;width:100%;max-width:560px}
+  .tischbox canvas{display:block;width:100%;border-radius:14px;
+         box-shadow:0 0 30px rgba(34,224,255,.28);touch-action:none;cursor:crosshair}
+  #meldung{color:var(--cyan);font-weight:bold;text-align:center;min-height:1.5em;max-width:560px}
+  .knoepfe{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .hinweis{color:var(--muted);font-size:.76rem;text-align:center;max-width:560px;line-height:1.5}
+  .namebox{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .billiste{margin:14px auto 0;max-width:420px}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <span class="brand">DJ Bär &middot; Bar</span>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a class="active" href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+</header>
+
+<main>
+  <section>
+    <h2>Bärenbillard</h2>
+    <p class="lead">
+      Zieh an der weißen Kugel nach hinten, um Richtung und Wucht einzustellen, dann lass los.
+      Jede versenkte Kugel gibt Punkte – die schwarze Kugel am meisten.
+    </p>
+
+    <div class="bil">
+      <div class="leiste">
+        <span>Punkte <b id="p">0</b></span>
+        <span>Kugeln <b id="k">15</b></span>
+        <span>Stöße <b id="s">0</b></span>
+        <span>Bestwert <b id="best">0</b></span>
+      </div>
+
+      <div class="tischbox">
+        <canvas id="tisch" width="840" height="460"></canvas>
+      </div>
+
+      <p id="meldung">Zieh an der weißen Kugel nach hinten – dann loslassen.</p>
+      <div class="knoepfe">
+        <button class="btn" id="start">Neues Spiel</button>
+        <button class="btn ghost" id="links">&#8678; zielen</button>
+        <button class="btn ghost" id="rechts">zielen &#8680;</button>
+        <button class="btn ghost" id="wucht">Wucht wechseln</button>
+      </div>
+      <p class="hinweis">
+        Am PC: Pfeiltasten links und rechts zielen, hoch und runter die Wucht, Leertaste stoßen.
+        Am Handy: an der weißen Kugel nach hinten ziehen und loslassen.
+      </p>
+
+      <div class="namebox">
+        <input id="spielername" type="text" maxlength="16" placeholder="Dein Name für die Liste" autocomplete="off">
+        <button class="btn ghost" id="eintragen">Eintragen</button>
+      </div>
+
+      <div class="liste billiste">
+        <table>
+          <thead><tr><th></th><th>Spieler</th><th>Punkte</th></tr></thead>
+          <tbody id="listeKorpus"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <nav>
+    <a href="index.html">Start</a>
+    <a href="veranstaltungen.html">Veranstaltungen</a>
+    <a href="raetsel.html">Rätsel</a>
+    <a href="gaestebuch.html">Gästebuch</a>
+    <a href="galerie.html">Galerie</a>
+    <a href="spiele.html">Spiele</a>
+    <a href="impressum.html">Kontakt</a>
+  </nav>
+  <p>&copy; 2026 DJ Bär &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
+</footer>
+
+<script>
+var c = document.getElementById('tisch');
+var ctx = c.getContext('2d');
+var W = c.width, H = c.height;
+
+// Spielfeld innerhalb der Banden
+var BANDE = 34;
+var L = BANDE, R = W - BANDE, O = BANDE, U = H - BANDE;
+var R_K = 15;                       // Kugelradius
+var TASCHE = 30;                    // Taschenradius
+
+// Sechs Taschen: vier Ecken, zwei in der Mitte der Laengsbanden
+var TASCHEN = [
+  { x: L, y: O }, { x: W/2, y: O - 4 }, { x: R, y: O },
+  { x: L, y: U }, { x: W/2, y: U + 4 }, { x: R, y: U }
+];
+
+var pF = document.getElementById('p'), kF = document.getElementById('k');
+var sF = document.getElementById('s'), bestF = document.getElementById('best');
+var meld = document.getElementById('meldung');
+
+var KUGELN = [
+  { nr: 0,  farbe:'#f7f7f2', streifen:false },   // weiss
+  { nr: 1,  farbe:'#ffd400', streifen:false },
+  { nr: 2,  farbe:'#1f5fd0', streifen:false },
+  { nr: 3,  farbe:'#e02020', streifen:false },
+  { nr: 4,  farbe:'#7a3fb8', streifen:false },
+  { nr: 5,  farbe:'#ff8a00', streifen:false },
+  { nr: 6,  farbe:'#0f8a4a', streifen:false },
+  { nr: 7,  farbe:'#8a2233', streifen:false },
+  { nr: 8,  farbe:'#111111', streifen:false },   // schwarz
+  { nr: 9,  farbe:'#ffd400', streifen:true },
+  { nr: 10, farbe:'#1f5fd0', streifen:true },
+  { nr: 11, farbe:'#e02020', streifen:true },
+  { nr: 12, farbe:'#7a3fb8', streifen:true },
+  { nr: 13, farbe:'#ff8a00', streifen:true },
+  { nr: 14, farbe:'#0f8a4a', streifen:true },
+  { nr: 15, farbe:'#8a2233', streifen:true }
+];
+
+var kugeln = [];
+var laeuft = false, rollt = false, vorbei = false;
+var punkte = 0, stoss = 0, uebrig = 15;
+var zielWinkel = Math.PI * 1.5, wucht = 0.55;
+var zieht = false, zugStart = null;
+var ticker = null;
+
+var best = parseInt(localStorage.getItem('djbaer_billard_best') || '0', 10);
+bestF.textContent = best;
+
+// ---------- Aufbau ----------
+function aufbauen(){
+  kugeln = [];
+  // weisse Kugel links, etwas unterhalb der Mitte
+  kugeln.push({
+    nr: 0, farbe: KUGELN[0].farbe, streifen: false,
+    x: L + (R-L) * 0.24, y: (O+U)/2, vx: 0, vy: 0, drin: false, weiss: true
+  });
+  // Dreieck rechts: Reihen 1-5
+  var startX = L + (R-L) * 0.66;
+  var mitteY = (O+U)/2;
+  var idx = 1;
+  for (var reihe = 0; reihe < 5; reihe++){
+    var anzahl = reihe + 1;
+    for (var i = 0; i < anzahl; i++){
+      var k = KUGELN[idx];
+      kugeln.push({
+        nr: k.nr, farbe: k.farbe, streifen: k.streifen,
+        x: startX + reihe * (R_K * 2 + 1.2),
+        y: mitteY + (i - reihe/2) * (R_K * 2 + 1.2),
+        vx: 0, vy: 0, drin: false, weiss: false
+      });
+      idx++;
+    }
+  }
+  // schwarze Kugel in die Mitte des Dreiecks
+  var acht = kugeln.find(function(q){ return q.nr === 8; });
+  if (acht){
+    acht.x = startX + 2 * (R_K * 2 + 1.2);
+    acht.y = mitteY;
+  }
+  uebrig = 15;
+  kF.textContent = uebrig;
+}
+
+// ---------- Zeichnen ----------
+function tischZeichnen(){
+  // Grund
+  ctx.fillStyle = '#06080f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Filz
+  var fg = ctx.createLinearGradient(0, O, 0, U);
+  fg.addColorStop(0, '#0d3a2a');
+  fg.addColorStop(0.5, '#124a35');
+  fg.addColorStop(1, '#0b3225');
+  ctx.fillStyle = fg;
+  ctx.fillRect(L, O, R-L, U-O);
+
+  // feine Filz-Struktur
+  ctx.save();
+  ctx.beginPath(); ctx.rect(L, O, R-L, U-O); ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,.022)';
+  for (var y = O; y < U; y += 5){
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Neon-Rahmen auf dem Filz
+  ctx.strokeStyle = 'rgba(34,224,255,.55)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(L, O, R-L, U-O);
+
+  // Kopfmarke und Fußmarke
+  ctx.strokeStyle = 'rgba(255,255,255,.18)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(L + (R-L)*0.24, O + 12); ctx.lineTo(L + (R-L)*0.24, U - 12);
+  ctx.moveTo(L + (R-L)*0.90, O + 12); ctx.lineTo(L + (R-L)*0.90, U - 12);
+  ctx.stroke();
+
+  // Bande: dunkler Rahmen mit Rauten
+  ctx.lineWidth = BANDE;
+  ctx.strokeStyle = '#2a1230';
+  ctx.strokeRect(BANDE/2, BANDE/2, W-BANDE, H-BANDE);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,47,176,.75)';
+  ctx.strokeRect(BANDE/2, BANDE/2, W-BANDE, H-BANDE);
+
+  // Rauten auf der Bande
+  ctx.fillStyle = 'rgba(255,255,255,.5)';
+  var schritt = (R-L) / 8;
+  for (var i = 1; i < 8; i++){
+    var x = L + i*schritt;
+    raute(x, BANDE/2, 4);
+    raute(x, H - BANDE/2, 4);
+  }
+  var schrittY = (U-O) / 4;
+  for (var j = 1; j < 4; j++){
+    var yy = O + j*schrittY;
+    raute(BANDE/2, yy, 4);
+    raute(W - BANDE/2, yy, 4);
+  }
+
+  // Taschen
+  for (var t = 0; t < TASCHEN.length; t++){
+    var p = TASCHEN[t];
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, TASCHE/2, 0, Math.PI*2);
+    ctx.fillStyle = '#050505';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(34,224,255,.7)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function raute(x, y, r){
+  ctx.beginPath();
+  ctx.moveTo(x, y-r); ctx.lineTo(x+r, y); ctx.lineTo(x, y+r); ctx.lineTo(x-r, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function kugelZeichnen(k){
+  if (k.drin) return;
+  // Schatten
+  ctx.beginPath();
+  ctx.arc(k.x + 2, k.y + 3, R_K, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.fill();
+
+  // Grundfarbe
+  ctx.beginPath();
+  ctx.arc(k.x, k.y, R_K, 0, Math.PI*2);
+  if (k.streifen){
+    ctx.fillStyle = '#f4f4ee';
+    ctx.fill();
+    // Mittelstreifen
+    ctx.save();
+    ctx.beginPath(); ctx.arc(k.x, k.y, R_K, 0, Math.PI*2); ctx.clip();
+    ctx.fillStyle = k.farbe;
+    ctx.fillRect(k.x - R_K, k.y - R_K*0.62, R_K*2, R_K*1.24);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = k.farbe;
+    ctx.fill();
+  }
+
+  // Glanzlicht
+  var g = ctx.createRadialGradient(k.x - R_K*0.35, k.y - R_K*0.4, 1, k.x, k.y, R_K);
+  g.addColorStop(0, 'rgba(255,255,255,.85)');
+  g.addColorStop(0.35, 'rgba(255,255,255,.16)');
+  g.addColorStop(1, 'rgba(0,0,0,.35)');
+  ctx.beginPath();
+  ctx.arc(k.x, k.y, R_K, 0, Math.PI*2);
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  // Rand
+  ctx.strokeStyle = 'rgba(0,0,0,.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Nummer
+  if (k.nr > 0){
+    ctx.beginPath();
+    ctx.arc(k.x, k.y, R_K*0.42, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.fill();
+    ctx.fillStyle = '#151515';
+    ctx.font = 'bold ' + Math.round(R_K*0.62) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(k.nr), k.x, k.y + 0.5);
+  }
+}
+
+function zielLinie(){
+  if (rollt || vorbei || !laeuft) return;
+  var weiss = kugeln[0];
+  if (weiss.drin) return;
+
+  // Ziellinie in Wurfrichtung
+  ctx.setLineDash([7, 8]);
+  ctx.strokeStyle = 'rgba(34,224,255,.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(weiss.x, weiss.y);
+  ctx.lineTo(weiss.x + Math.cos(zielWinkel) * 150, weiss.y + Math.sin(zielWinkel) * 150);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Pfeil an der Kugel
+  var ax = weiss.x, ay = weiss.y;
+  var bx = ax - Math.cos(zielWinkel) * 34, by = ay - Math.sin(zielWinkel) * 34;
+  ctx.strokeStyle = 'rgba(255,47,176,.95)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+  ctx.stroke();
+  var wink = Math.atan2(ay - by, ax - bx);
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(ax - Math.cos(wink - 0.4) * 13, ay - Math.sin(wink - 0.4) * 13);
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(ax - Math.cos(wink + 0.4) * 13, ay - Math.sin(wink + 0.4) * 13);
+  ctx.stroke();
+
+  // Wucht-Balken
+  var balkenH = 100, bx2 = 14, by2 = H - 130;
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  ctx.fillRect(bx2, by2, 11, balkenH);
+  var fh = balkenH * wucht;
+  var wg = ctx.createLinearGradient(0, by2 + balkenH - fh, 0, by2 + balkenH);
+  wg.addColorStop(0, '#22e0ff');
+  wg.addColorStop(1, '#ff2fb0');
+  ctx.fillStyle = wg;
+  ctx.fillRect(bx2, by2 + balkenH - fh, 11, fh);
+  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,.6)';
+  ctx.save();
+  ctx.translate(bx2 + 25, by2 + balkenH);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('WUCHT', 0, 0);
+  ctx.restore();
+}
+
+function zeichne(){
+  tischZeichnen();
+  for (var i = 0; i < kugeln.length; i++) kugelZeichnen(kugeln[i]);
+  zielLinie();
+}
+
+// ---------- Physik ----------
+var REIBUNG = 0.9885;
+var MINDEST = 0.06;
+
+function stossen(){
+  if (rollt || vorbei || !laeuft) return;
+  var weiss = kugeln[0];
+  if (weiss.drin) return;
+  weiss.vx = Math.cos(zielWinkel) * (2.6 + wucht * 9.4);
+  weiss.vy = Math.sin(zielWinkel) * (2.6 + wucht * 9.4);
+  rollt = true;
+  stoss++;
+  sF.textContent = stoss;
+  meld.textContent = 'Stoß ' + stoss;
+}
+
+function runde(){
+  if (!laeuft){ return; }
+
+  var bewegt = false;
+  for (var i = 0; i < kugeln.length; i++){
+    var k = kugeln[i];
+    if (k.drin) continue;
+    if (rollt || Math.abs(k.vx) > MINDEST || Math.abs(k.vy) > MINDEST){
+      k.x += k.vx; k.y += k.vy;
+      k.vx *= REIBUNG; k.vy *= REIBUNG;
+      if (Math.abs(k.vx) < MINDEST) k.vx = 0;
+      if (Math.abs(k.vy) < MINDEST) k.vy = 0;
+      bewegt = true;
+    }
+  }
+
+  if (bewegt){
+    bandenPruefen();
+    taschenPruefen();
+    kugelStoesse();
+    versenkteZaehlen();
+  } else if (rollt){
+    rollt = false;
+    stoesseAuswerten();
+  }
+
+  zeichne();
+}
+
+function bandenPruefen(){
+  for (var i = 0; i < kugeln.length; i++){
+    var k = kugeln[i];
+    if (k.drin) continue;
+    if (k.x - R_K < L){ k.x = L + R_K; k.vx = Math.abs(k.vx) * 0.92; }
+    if (k.x + R_K > R){ k.x = R - R_K; k.vx = -Math.abs(k.vx) * 0.92; }
+    if (k.y - R_K < O){ k.y = O + R_K; k.vy = Math.abs(k.vy) * 0.92; }
+    if (k.y + R_K > U){ k.y = U - R_K; k.vy = -Math.abs(k.vy) * 0.92; }
+  }
+}
+
+function taschenPruefen(){
+  for (var i = 0; i < kugeln.length; i++){
+    var k = kugeln[i];
+    if (k.drin) continue;
+    for (var t = 0; t < TASCHEN.length; t++){
+      var p = TASCHEN[t];
+      var dx = k.x - p.x, dy = k.y - p.y;
+      if (Math.sqrt(dx*dx + dy*dy) < TASCHE/2 - 2){
+        k.drin = true;
+        k.vx = 0; k.vy = 0;
+        var wert = k.nr === 8 ? 100 : (k.nr === 0 ? 0 : (k.nr <= 7 ? 40 : 20));
+        if (k.nr !== 0){
+          punkte += wert;
+          pF.textContent = punkte;
+          meld.textContent = (k.nr === 8 ? 'Schwarze Kugel versenkt! +100' : 'Kugel ' + k.nr + ' versenkt. +' + wert);
+        }
+        break;
+      }
+    }
+  }
+}
+
+function kugelStoesse(){
+  for (var i = 0; i < kugeln.length; i++){
+    for (var j = i + 1; j < kugeln.length; j++){
+      var a = kugeln[i], b = kugeln[j];
+      if (a.drin || b.drin) continue;
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var d = Math.sqrt(dx*dx + dy*dy);
+      if (d < R_K * 2 && d > 0.001){
+        var nx = dx/d, ny = dy/d;
+        var ueber = (R_K*2 - d) / 2;
+        a.x -= nx*ueber; a.y -= ny*ueber;
+        b.x += nx*ueber; b.y += ny*ueber;
+        var va = a.vx*nx + a.vy*ny;
+        var vb = b.vx*nx + b.vy*ny;
+        if (va - vb > 0){
+          var tausch = (va - vb) * 0.97;
+          a.vx -= tausch*nx; a.vy -= tausch*ny;
+          b.vx += tausch*nx; b.vy += tausch*ny;
+        }
+      }
+    }
+  }
+}
+
+function versenkteZaehlen(){
+  var n = 0;
+  for (var i = 0; i < kugeln.length; i++){
+    if (kugeln[i].nr > 0 && kugeln[i].drin) n++;
+  }
+  uebrig = 15 - n;
+  kF.textContent = uebrig;
+}
+
+function stoesseAuswerten(){
+  var weiss = kugeln[0];
+  if (weiss.drin){
+    // weisse Kugel zurueck auf den Anspielpunkt
+    weiss.drin = false;
+    weiss.x = L + (R-L) * 0.24;
+    weiss.y = (O+U)/2;
+    weiss.vx = 0; weiss.vy = 0;
+    meld.textContent = 'Weiße versenkt – sie kommt zurück auf den Anspielpunkt.';
+  }
+  if (punkte > best){
+    best = punkte;
+    localStorage.setItem('djbaer_billard_best', String(best));
+    bestF.textContent = best;
+  }
+  if (uebrig <= 0){
+    vorbei = true; laeuft = false; rollt = false;
+    meld.textContent = 'Tisch abgeräumt! ' + punkte + ' Punkte in ' + stoss + ' Stößen.';
+    zeichne();
+  }
+}
+
+// ---------- Steuerung ----------
+function zielenSetzen(w){ zielWinkel = w; zeichne(); }
+
+document.addEventListener('keydown', function(e){
+  var z = e.target || {};
+  if (z.tagName === 'INPUT' || z.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); zielenSetzen(zielWinkel - 0.06); }
+  if (e.key === 'ArrowRight'){ e.preventDefault(); zielenSetzen(zielWinkel + 0.06); }
+  if (e.key === 'ArrowUp'){ e.preventDefault(); wucht = Math.min(1, wucht + 0.07); zeichne(); }
+  if (e.key === 'ArrowDown'){ e.preventDefault(); wucht = Math.max(0.12, wucht - 0.07); zeichne(); }
+  if (e.key === ' '){ e.preventDefault(); stossen(); }
+});
+
+document.getElementById('links').addEventListener('click', function(){ zielenSetzen(zielWinkel - 0.12); });
+document.getElementById('rechts').addEventListener('click', function(){ zielenSetzen(zielWinkel + 0.12); });
+document.getElementById('wucht').addEventListener('click', function(){
+  var stufen = [0.25, 0.45, 0.65, 0.85, 1];
+  var i = 0;
+  for (var k = 0; k < stufen.length; k++) if (Math.abs(stufen[k] - wucht) < 0.06) { i = (k+1) % stufen.length; break; }
+  wucht = stufen[i];
+  meld.textContent = 'Wucht: ' + Math.round(wucht*100) + ' %';
+  zeichne();
+});
+
+c.addEventListener('pointerdown', function(e){
+  if (rollt || vorbei || !laeuft) return;
+  var r = c.getBoundingClientRect();
+  var x = (e.clientX - r.left) * (W / r.width);
+  var y = (e.clientY - r.top) * (H / r.height);
+  var weiss = kugeln[0];
+  zieht = true;
+  zugStart = { x: x, y: y, kx: weiss.x, ky: weiss.y };
+  zielenAusZug(x, y);
+});
+c.addEventListener('pointermove', function(e){
+  if (!zieht) return;
+  var r = c.getBoundingClientRect();
+  var x = (e.clientX - r.left) * (W / r.width);
+  var y = (e.clientY - r.top) * (H / r.height);
+  zielenAusZug(x, y);
+});
+c.addEventListener('pointerup', function(){
+  if (!zieht) return;
+  zieht = false; zugStart = null;
+  stossen();
+});
+c.addEventListener('pointercancel', function(){ zieht = false; zugStart = null; });
+
+function zielenAusZug(x, y){
+  var weiss = kugeln[0];
+  // Richtung: vom Zeiger weg, also entgegengesetzt zum Zug
+  var dx = weiss.x - x, dy = weiss.y - y;
+  if (Math.abs(dx) + Math.abs(dy) > 12) zielWinkel = Math.atan2(dy, dx);
+  if (zugStart){
+    var zug = Math.sqrt(Math.pow(x - zugStart.x, 2) + Math.pow(y - zugStart.y, 2));
+    wucht = Math.max(0.12, Math.min(1, zug / 210));
+  }
+  zeichne();
+}
+
+document.getElementById('start').addEventListener('click', function(){
+  laeuft = true; vorbei = false; rollt = false;
+  punkte = 0; stoss = 0; uebrig = 15;
+  pF.textContent = 0; sF.textContent = 0; kF.textContent = 15;
+  zielWinkel = Math.PI * 1.5; wucht = 0.55;
+  aufbauen();
+  meld.textContent = 'Los! Zieh an der weißen Kugel nach hinten.';
+  if (ticker) clearInterval(ticker);
+  ticker = setInterval(runde, 18);
+  zeichne();
+});
+
+// ---------- Bestenliste ----------
+var MEDAILLEN = ['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49','',''];
+function listeLaden(){ try { return JSON.parse(localStorage.getItem('djbaer_billard_liste') || '[]'); } catch(e){ return []; } }
+function listeSpeichern(l){ try { localStorage.setItem('djbaer_billard_liste', JSON.stringify(l)); } catch(e){} }
+function listeZeichnen(){
+  var l = listeLaden(), t = document.getElementById('listeKorpus');
+  if (!l.length){ t.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--muted)">Noch niemand eingetragen.</td></tr>'; return; }
+  var h = '';
+  for (var i = 0; i < l.length; i++){
+    h += '<tr><td>' + (MEDAILLEN[i]||'') + '</td><td>' + l[i].name + '</td>' +
+         '<td style="text-align:right;font-weight:bold;color:var(--cyan)">' + l[i].punkte + '</td></tr>';
+  }
+  t.innerHTML = h;
+}
+function eintragen(){
+  var f = document.getElementById('spielername');
+  var n = (f && f.value ? f.value : '').trim();
+  if (!n){ meld.textContent = 'Schreib erst deinen Namen ins Feld.'; return; }
+  try { localStorage.setItem('djbaer_billard_name', n); } catch(e){}
+  var l = listeLaden();
+  l.push({ name: n, punkte: punkte });
+  l.sort(function(a,b){ return b.punkte - a.punkte; });
+  l = l.slice(0, 5);
+  listeSpeichern(l); listeZeichnen();
+  meld.textContent = n + ' steht jetzt mit ' + punkte + ' Punkten in der Liste.';
+}
+document.getElementById('eintragen').addEventListener('click', eintragen);
+document.getElementById('spielername').addEventListener('keydown', function(e){
+  e.stopPropagation();
+  if (e.key === 'Enter'){ e.preventDefault(); eintragen(); }
+});
+
+var nf = document.getElementById('spielername');
+try { nf.value = localStorage.getItem('djbaer_billard_name') || ''; } catch(e){}
+aufbauen();
+zeichne();
+listeZeichnen();
+</script>
+
+</body>
+</html>
