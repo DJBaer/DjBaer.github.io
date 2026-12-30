@@ -119,7 +119,7 @@ var bestF = document.getElementById('best'), meld = document.getElementById('mel
 var P = [];      // {x, y, ring, pos}
 function punkteBauen(){
   var mitten = [W/2, 310];
-  var groessen = [560, 372, 186];
+  var groessen = [510, 340, 170];
   var i = 0;
   for (var r = 0; r < 3; r++){
     var g = groessen[r];
@@ -481,7 +481,7 @@ function zeichne(){
   ctx.lineWidth = 5;
   var mitten = [W/2, 310];
   for (var r = 0; r < 3; r++){
-    var gr = [560, 372, 186][r];
+    var gr = [510, 340, 170][r];
     ctx.strokeRect(mitten[0] - gr/2, mitten[1] - gr/2, gr, gr);
   }
   // Speichen
