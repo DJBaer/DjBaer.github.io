@@ -11,7 +11,7 @@
   .leiste{display:flex;gap:14px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;
           font-size:.72rem;flex-wrap:wrap;justify-content:center}
   .leiste b{color:var(--cyan)}
-  .brettbox{position:relative;width:100%;max-width:660px}
+  .brettbox{position:relative;width:100%;max-width:820px}
   .brettbox canvas{display:block;width:100%;border-radius:14px;
          box-shadow:0 0 30px rgba(34,224,255,.28);touch-action:manipulation;cursor:pointer}
   #meldung{color:var(--cyan);font-weight:bold;text-align:center;min-height:1.5em;max-width:560px}
@@ -53,7 +53,7 @@
       </div>
 
       <div class="brettbox">
-        <canvas id="brett" width="660" height="480"></canvas>
+        <canvas id="brett" width="800" height="600"></canvas>
       </div>
 
       <p id="meldung">Tipp auf einen freien Stein, dann auf seinen Partner.</p>
@@ -100,7 +100,7 @@ var c = document.getElementById('brett');
 var ctx = c.getContext('2d');
 var W = c.width, H = c.height;
 
-var KACHEL_W = 44, KACHEL_H = 54, LAGE_VERSATZ = 7;
+var KACHEL_W = 54, KACHEL_H = 66, LAGE_VERSATZ = 8;
 var SPALTEN = 12, REIHEN = 8;
 
 var restF = document.getElementById('rest'), pF = document.getElementById('p');
@@ -117,19 +117,30 @@ bestF.textContent = best;
 
 // Symbole: Bambus, Kreise, Zeichen, Blueten, Jahreszeiten
 var SYMBOLE = [
-  { art:'kreis',  farbe:'#22e0ff', wert:'1' },
-  { art:'kreis',  farbe:'#22e0ff', wert:'2' },
-  { art:'kreis',  farbe:'#22e0ff', wert:'3' },
-  { art:'bambus', farbe:'#5cff8f', wert:'4' },
-  { art:'bambus', farbe:'#5cff8f', wert:'5' },
-  { art:'bambus', farbe:'#5cff8f', wert:'6' },
-  { art:'zeichen',farbe:'#ffd400', wert:'7' },
-  { art:'zeichen',farbe:'#ffd400', wert:'8' },
-  { art:'zeichen',farbe:'#ffd400', wert:'9' },
-  { art:'blume',  farbe:'#ff5c7a', wert:'P' },
-  { art:'blume',  farbe:'#ff5c7a', wert:'F' },
-  { art:'wind',   farbe:'#c96bff', wert:'W' },
-  { art:'wind',   farbe:'#c96bff', wert:'S' }
+  // Dots (Kreise): blau mit rotem Kern
+  { art:'kreis',  n:1, farbe:'#1a4fbf', kern:'#d02020', wert:'1' },
+  { art:'kreis',  n:2, farbe:'#1a4fbf', kern:'#d02020', wert:'2' },
+  { art:'kreis',  n:3, farbe:'#1a4fbf', kern:'#d02020', wert:'3' },
+  { art:'kreis',  n:4, farbe:'#1a4fbf', kern:'#d02020', wert:'4' },
+  { art:'kreis',  n:5, farbe:'#1a4fbf', kern:'#1f8a4a', wert:'5' },
+  { art:'kreis',  n:6, farbe:'#1f8a4a', kern:'#d02020', wert:'6' },
+  // Bambus: gruen
+  { art:'bambus', n:2, farbe:'#1f8a4a', wert:'B2' },
+  { art:'bambus', n:3, farbe:'#1f8a4a', wert:'B3' },
+  { art:'bambus', n:4, farbe:'#1f8a4a', wert:'B4' },
+  // Zeichen: rot mit blauer Zahl
+  { art:'zeichen', z:'一', farbe:'#d02020', zahl:'#1a4fbf', wert:'1' },
+  { art:'zeichen', z:'五', farbe:'#d02020', zahl:'#1a4fbf', wert:'5' },
+  // Winde: blau
+  { art:'wind', z:'東', farbe:'#1a4fbf', wert:'O' },
+  { art:'wind', z:'南', farbe:'#1a4fbf', wert:'S' },
+  // Drachen: rot und gruen
+  { art:'drache', z:'中', farbe:'#d02020', wert:'R' },
+  { art:'drache', z:'發', farbe:'#1f8a4a', wert:'G' },
+  { art:'drache', z:'\u25A1', farbe:'#1a4fbf', wert:'W' },
+  // Blueten: bunt
+  { art:'blume', farbe:'#d02020', blatt:'#1f8a4a', wert:'P' },
+  { art:'blume', farbe:'#c96bff', blatt:'#1f8a4a', wert:'F' }
 ];
 
 // ---------- Aufbau ----------
@@ -166,7 +177,7 @@ function aufbauen(){
     var t = folge[m]; folge[m] = folge[n]; folge[n] = t;
   }
 
-  var randX = 30, randY = 26;
+  var randX = 34, randY = 30;
   for (var p = 0; p < liste.length; p++){
     var q = liste[p];
     steine.push({
@@ -213,7 +224,7 @@ function istFrei(q){
 // ---------- Zeichnen ----------
 function steinZeichnen(q, frei, markiert, alsTipp){
   var x = q.x, y = q.y, w = q.w, h = q.h;
-  var rechts = 6, unten = 8;
+  var rechts = 7, unten = 9;
 
   // Koerperkante
   ctx.beginPath();
@@ -223,24 +234,24 @@ function steinZeichnen(q, frei, markiert, alsTipp){
   ctx.lineTo(x + rechts, y + h + unten);
   ctx.lineTo(x, y + h);
   ctx.closePath();
-  ctx.fillStyle = frei ? '#1b2740' : '#101828';
+  ctx.fillStyle = frei ? '#d8ceb2' : '#b0a68c';
   ctx.fill();
 
-  // Vorderseite
+  // Vorderseite: immer weiss, frei etwas heller als verdeckt
   var g = ctx.createLinearGradient(x, y, x, y + h);
   if (alsTipp){
-    g.addColorStop(0, '#3a2a12');
-    g.addColorStop(1, '#241a08');
+    g.addColorStop(0, '#fff8d6');
+    g.addColorStop(1, '#ffe98a');
   } else if (markiert){
-    g.addColorStop(0, '#1d4a6a');
-    g.addColorStop(1, '#103044');
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, '#d9ecff');
   } else if (frei){
-    g.addColorStop(0, '#f2f6fb');
-    g.addColorStop(0.5, '#e2eaf4');
-    g.addColorStop(1, '#c3cfdd');
+    g.addColorStop(0, '#fdf8ea');
+    g.addColorStop(0.5, '#f6efdc');
+    g.addColorStop(1, '#e2d8bf');
   } else {
-    g.addColorStop(0, '#5d6a7d');
-    g.addColorStop(1, '#3f4a5a');
+    g.addColorStop(0, '#efe7d3');
+    g.addColorStop(1, '#cdc2a6');
   }
   ctx.beginPath();
   ctx.rect(x, y, w, h);
@@ -250,67 +261,68 @@ function steinZeichnen(q, frei, markiert, alsTipp){
   ctx.lineWidth = alsTipp || markiert ? 3 : 1;
   ctx.stroke();
 
-  // Symbol
+  // Symbol (mehrfarbig nach der Vorlage)
   ctx.save();
   ctx.translate(x + w/2, y + h/2);
   var s = q.sym;
-  var farbe = frei ? s.farbe : 'rgba(255,255,255,.28)';
-  ctx.strokeStyle = farbe;
-  ctx.fillStyle = farbe;
-  ctx.lineWidth = 2.2;
+  ctx.fillStyle = s.farbe;
+  ctx.strokeStyle = s.farbe;
+  ctx.lineWidth = 2.6;
 
   if (s.art === 'kreis'){
-    for (var i = 0; i < 3; i++){
-      ctx.beginPath();
-      ctx.arc(0, -12 + i*12, 6, 0, Math.PI*2);
-      ctx.stroke();
+    var stellen = [[0,-15],[ -10,-4],[10,-4],[0,8],[-9,14],[9,14],[0,-2],[-6,6]];
+    for (var i = 0; i < Math.min(s.n, stellen.length); i++){
+      var px = stellen[i][0], py = stellen[i][1];
+      ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI*2); ctx.fillStyle = s.kern; ctx.fill();
+      ctx.fillStyle = s.farbe;
     }
   } else if (s.art === 'bambus'){
-    for (var j = 0; j < 3; j++){
+    var reihen = s.n;
+    for (var j = 0; j < reihen; j++){
+      var bx = -13 + j * (26 / Math.max(1, reihen - 1));
       ctx.beginPath();
-      ctx.moveTo(-10 + j*10, -14);
-      ctx.lineTo(-10 + j*10, 14);
+      ctx.moveTo(bx, -17); ctx.lineTo(bx, 17);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-13 + j*10, -4);
-      ctx.lineTo(-7 + j*10, -4);
-      ctx.moveTo(-13 + j*10, 4);
-      ctx.lineTo(-7 + j*10, 4);
+      ctx.moveTo(bx - 4, -6); ctx.lineTo(bx + 4, -6);
+      ctx.moveTo(bx - 4, 6);  ctx.lineTo(bx + 4, 6);
       ctx.stroke();
     }
   } else if (s.art === 'zeichen'){
-    ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('萬', 0, -9);
-    ctx.fillText('條', 0, 8);
-  } else if (s.art === 'blume'){
+    ctx.font = 'bold 21px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = s.farbe;
+    ctx.fillText(s.z, -9, 0);
+    ctx.fillStyle = s.zahl;
+    ctx.fillText('\u842c', 11, 0);
+  } else if (s.art === 'wind' || s.art === 'drache'){
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(s.z, 0, 0);
+  } else {
+    // Blume mit Blatt
     for (var b = 0; b < 5; b++){
-      var a = b * Math.PI * 2 / 5;
+      var a = b * Math.PI * 2 / 5 - Math.PI/2;
       ctx.beginPath();
-      ctx.ellipse(Math.cos(a)*7, Math.sin(a)*7, 5, 5, 0, 0, Math.PI*2);
+      ctx.ellipse(Math.cos(a)*8, Math.sin(a)*8 + 2, 6, 6, 0, 0, Math.PI*2);
+      ctx.fillStyle = s.farbe;
       ctx.fill();
     }
-    ctx.fillStyle = '#ffd400';
-    ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI*2); ctx.fill();
-  } else {
-    // Wind: Pfeil
     ctx.beginPath();
-    ctx.moveTo(-11, 0); ctx.lineTo(9, 0);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(2, -7); ctx.lineTo(11, 0); ctx.lineTo(2, 7);
-    ctx.closePath();
-    ctx.fill();
+    ctx.ellipse(0, 13, 7, 3.4, 0.3, 0, Math.PI*2);
+    ctx.fillStyle = s.blatt; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 2, 3.4, 0, Math.PI*2);
+    ctx.fillStyle = '#e8b21a'; ctx.fill();
   }
   ctx.restore();
 
   // Wert unten
-  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = frei ? '#1b2740' : 'rgba(255,255,255,.35)';
-  ctx.fillText(s.wert, x + w/2, y + h - 9);
+  ctx.fillStyle = frei ? '#233044' : '#4a5a70';
+  ctx.fillText(s.wert, x + w/2, y + h - 11);
 }
 
 function zeichne(){
@@ -356,7 +368,7 @@ function klick(x, y){
     var q = sortiert[i];
     if (q.weg) continue;
     var dx = x - q.x, dy = y - q.y;
-    if (dx >= 0 && dx <= q.w + 7 && dy >= 0 && dy <= q.h + 9){
+    if (dx >= 0 && dx <= q.w + 8 && dy >= 0 && dy <= q.h + 10){
       waehlen(q);
       return;
     }
