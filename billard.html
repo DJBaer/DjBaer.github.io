@@ -106,13 +106,27 @@ var W = c.width, H = c.height;
 var BANDE = 34;
 var L = BANDE, R = W - BANDE, O = BANDE, U = H - BANDE;
 var R_K = 15;                       // Kugelradius
-var TASCHE = 30;                    // Taschenradius
+var TASCHE = 26;                    // Radius der Taschenoeffnung
 
-// Sechs Taschen: vier Ecken, zwei in der Mitte der Laengsbanden
+// Sechs Taschen: vier Ecken, zwei in der Mitte der Laengsbanden.
+// Der Mittelpunkt liegt genau auf der Bande, damit die Oeffnung im Feld liegt.
 var TASCHEN = [
-  { x: L, y: O }, { x: W/2, y: O - 4 }, { x: R, y: O },
-  { x: L, y: U }, { x: W/2, y: U + 4 }, { x: R, y: U }
+  { x: L + 6,     y: O + 6 },
+  { x: W/2,       y: O + 4 },
+  { x: R - 6,     y: O + 6 },
+  { x: L + 6,     y: U - 6 },
+  { x: W/2,       y: U - 4 },
+  { x: R - 6,     y: U - 6 }
 ];
+// Taschen, bei denen die Kugel nicht abprallen darf
+function naheTasche(x, y){
+  for (var i = 0; i < TASCHEN.length; i++){
+    var p = TASCHEN[i];
+    var dx = x - p.x, dy = y - p.y;
+    if (Math.sqrt(dx*dx + dy*dy) < TASCHE + R_K * 0.4) return true;
+  }
+  return false;
+}
 
 var pF = document.getElementById('p'), kF = document.getElementById('k');
 var sF = document.getElementById('s'), bestF = document.getElementById('best');
@@ -246,7 +260,7 @@ function tischZeichnen(){
   for (var t = 0; t < TASCHEN.length; t++){
     var p = TASCHEN[t];
     ctx.beginPath();
-    ctx.arc(p.x, p.y, TASCHE/2, 0, Math.PI*2);
+    ctx.arc(p.x, p.y, TASCHE, 0, Math.PI*2);
     ctx.fillStyle = '#050505';
     ctx.fill();
     ctx.strokeStyle = 'rgba(34,224,255,.7)';
@@ -439,6 +453,7 @@ function bandenPruefen(){
   for (var i = 0; i < kugeln.length; i++){
     var k = kugeln[i];
     if (k.drin) continue;
+    if (naheTasche(k.x, k.y)) continue;   // an der Tasche nicht abprallen
     if (k.x - R_K < L){ k.x = L + R_K; k.vx = Math.abs(k.vx) * 0.92; }
     if (k.x + R_K > R){ k.x = R - R_K; k.vx = -Math.abs(k.vx) * 0.92; }
     if (k.y - R_K < O){ k.y = O + R_K; k.vy = Math.abs(k.vy) * 0.92; }
@@ -450,10 +465,18 @@ function taschenPruefen(){
   for (var i = 0; i < kugeln.length; i++){
     var k = kugeln[i];
     if (k.drin) continue;
-    for (var t = 0; t < TASCHEN.length; t++){
-      var p = TASCHEN[t];
+    for (var t2 = 0; t2 < TASCHEN.length; t2++){
+      var p = TASCHEN[t2];
       var dx = k.x - p.x, dy = k.y - p.y;
-      if (Math.sqrt(dx*dx + dy*dy) < TASCHE/2 - 2){
+      var d = Math.sqrt(dx*dx + dy*dy);
+      // Die Kugel faellt hinein, sobald sie die Oeffnung beruehrt
+      if (d < TASCHE + R_K * 0.55){
+        // Richtung zur Taschenmitte ziehen, damit sie sicher hineinlaeuft
+        var nx = dx/d, ny = dy/d;
+        if (d > 1){
+          k.x = p.x + nx * (TASCHE * 0.25);
+          k.y = p.y + ny * (TASCHE * 0.25);
+        }
         k.drin = true;
         k.vx = 0; k.vy = 0;
         var wert = k.nr === 8 ? 100 : (k.nr === 0 ? 0 : (k.nr <= 7 ? 40 : 20));
@@ -461,6 +484,8 @@ function taschenPruefen(){
           punkte += wert;
           pF.textContent = punkte;
           meld.textContent = (k.nr === 8 ? 'Schwarze Kugel versenkt! +100' : 'Kugel ' + k.nr + ' versenkt. +' + wert);
+        } else {
+          meld.textContent = 'Weiße Kugel versenkt.';
         }
         break;
       }
