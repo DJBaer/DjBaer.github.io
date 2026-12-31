@@ -199,6 +199,46 @@ var verlauf = [];
 var funken = [];
 var ticker = null;
 var letzteMuehle = null;
+// Wiederholungsregel: dieselbe Stellung darf nicht endlos wiederkehren.
+// Kommt sie zum dritten Mal vor, endet die Partie unentschieden.
+var stellungen = {};
+var LETZTE = [];
+
+function zugText(z){
+  if (!z) return '';
+  if (z.art === 'setzen') return 'S' + z.i;
+  if (z.art === 'ziehen') return 'Z' + z.von + '>' + z.nach;
+  return '';
+}
+
+// Verbietet das Zurueckziehen: der Stein, der die Muehle schloss,
+// darf im naechsten Zug nicht wieder weggezogen werden.
+function sperreSetzen(zug, spieler){
+  verboteneZuege = [];
+  if (!zug) return;
+  if (zug.art === 'setzen'){
+    // nach dem Setzen ist nur das Wegziehen dieses Steins gesperrt
+    var nb = nachbarn(zug.i);
+    for (var k = 0; k < nb.length; k++){
+      verboteneZuege.push('Z' + zug.i + '>' + nb[k]);
+    }
+  } else if (zug.art === 'ziehen'){
+    // wer gezogen hat, darf nicht wieder zurueckziehen
+    var nb2 = nachbarn(zug.nach);
+    for (var j = 0; j < nb2.length; j++){
+      verboteneZuege.push('Z' + zug.nach + '>' + nb2[j]);
+    }
+  }
+  muehleGeschlossenVon = spieler;
+}
+
+function zugIstVerboten(z){
+  return verboteneZuege.indexOf(zugText(z)) >= 0;
+}
+function sperreLoeschen(){
+  verboteneZuege = [];
+  muehleGeschlossenVon = null;
+}
 
 bestF.textContent = best;
 
@@ -277,6 +317,32 @@ function wegnehmen(i){
   amBrett[2]--;
   verlauf.push({ art: 'weg', i: i, spieler: 2 });
   return true;
+}
+
+// Stellung als Text: welche Felder belegt sind und wer dran ist
+function stellungText(){
+  var s = '';
+  for (var i = 0; i < 24; i++) s += brett[i] || '.';
+  return s + '|' + dran + '|' + phase;
+}
+
+// dreifache Wiederholung? Dann unentschieden.
+function wiederholungPruefen(){
+  var key = stellungText();
+  stellungen[key] = (stellungen[key] || 0) + 1;
+  LETZTE.push(key);
+  if (LETZTE.length > 60) LETZTE.shift();
+  if (stellungen[key] >= 3){
+    beendenUnentschieden();
+    return true;
+  }
+  return false;
+}
+
+function beendenUnentschieden(){
+  vorbei = true; laeuft = false; nehmeWeg = false; gewaehlt = null;
+  meld.textContent = 'Unentschieden – dieselbe Stellung ist dreimal vorgekommen. Tipp auf Neues Spiel.';
+  zeichne();
 }
 
 function zugEnde(muehleGeschlossen){
