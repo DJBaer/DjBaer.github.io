@@ -114,5 +114,56 @@
   <p>&copy; 2026 DJ Bär &middot; Impressum: Klaus Wenzl, Schlingenerstr. 18, 79379 Müllheim</p>
 </footer>
 
+
+<style>
+  #schneefeld{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+  main, .site-header, footer{position:relative;z-index:1}
+</style>
+<canvas id="schneefeld"></canvas>
+<script>
+(function(){
+  var c = document.getElementById('schneefeld');
+  var x = c.getContext('2d');
+  var W, H, flocken = [];
+  function groesse(){
+    W = c.width = window.innerWidth;
+    H = c.height = window.innerHeight;
+  }
+  function bauen(){
+    flocken = [];
+    var n = Math.round(W * H / 16000);
+    if (n > 160) n = 160;
+    for (var i = 0; i < n; i++){
+      flocken.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 1 + Math.random() * 2.6,
+        v: 0.35 + Math.random() * 0.9,
+        w: Math.random() * Math.PI * 2,
+        d: 0.3 + Math.random() * 0.8
+      });
+    }
+  }
+  function malen(){
+    x.clearRect(0, 0, W, H);
+    for (var i = 0; i < flocken.length; i++){
+      var f = flocken[i];
+      f.y += f.v;
+      f.w += 0.01;
+      f.x += Math.sin(f.w) * f.d;
+      if (f.y > H + 6){ f.y = -6; f.x = Math.random() * W; }
+      if (f.x < -6) f.x = W + 6;
+      if (f.x > W + 6) f.x = -6;
+      x.beginPath();
+      x.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      x.fillStyle = 'rgba(255,255,255,.85)';
+      x.fill();
+    }
+    requestAnimationFrame(malen);
+  }
+  groesse(); bauen(); malen();
+  window.addEventListener('resize', function(){ groesse(); bauen(); });
+})();
+</script>
 </body>
 </html>
